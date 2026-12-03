@@ -62,7 +62,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
     fetchOrders(true);
     const interval = setInterval(() => {
       fetchOrders(false);
-    }, 5000);
+    }, 4000);
 
     const onUpdate = () => fetchOrders(false);
     window.addEventListener('ahk_orders_updated', onUpdate);

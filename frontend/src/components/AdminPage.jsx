@@ -133,6 +133,9 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const [customers, setCustomers] = useState([]);
   const [stats, setStats] = useState(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [firebaseStatus, setFirebaseStatus] = useState('connecting');
+  const [firebaseError, setFirebaseError] = useState('');
+  const [lastSyncTime, setLastSyncTime] = useState(null);
   const [orderSearch, setOrderSearch] = useState('');
 
   // Per-order editing states
@@ -205,7 +208,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       window.addEventListener('ahk_orders_updated', onOrdersUpdated);
 
       const interval = setInterval(async () => {
-        const { orders: latestOrders } = await fetchCloudOrders();
+        const { orders: latestOrders, fromCloud, error } = await fetchCloudOrders();
+        setFirebaseStatus(fromCloud ? 'connected' : 'offline');
+        setFirebaseError(fromCloud ? '' : (error || 'Нет соединения с Firebase'));
+        if (fromCloud) setLastSyncTime(new Date());
+
         if (Array.isArray(latestOrders)) {
           if (knownOrderIdsRef.current !== null) {
             const newlyArrived = latestOrders.filter(
@@ -223,7 +230,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           setOrders(latestOrders);
           setStats(getComputedAdminStats(latestOrders));
         }
-      }, 5000);
+      }, 4000);
 
       return () => {
         clearInterval(interval);
@@ -363,10 +370,14 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
 
     try {
-      const { orders: cloudOrLocalOrders } = await fetchCloudOrders();
+      const { orders: cloudOrLocalOrders, fromCloud, error } = await fetchCloudOrders();
+      setFirebaseStatus(fromCloud ? 'connected' : 'offline');
+      setFirebaseError(fromCloud ? '' : (error || 'Нет соединения с Firebase'));
+      if (fromCloud) setLastSyncTime(new Date());
       applyOrdersState(cloudOrLocalOrders);
     } catch (e) {
-      // Offline mode active
+      setFirebaseStatus('offline');
+      setFirebaseError(e?.message || 'Нет соединения с Firebase');
     } finally {
       setLoadingData(false);
     }
@@ -482,7 +493,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     if (logoutAdmin) logoutAdmin();
   };
 
-  // Save Order Status to Supabase & LocalStorage
+  // Save Order Status to Firebase & LocalStorage
   const handleSaveOrderStatus = async (orderId) => {
     const targetStatus = editingStatuses[orderId];
     if (!targetStatus) return;
@@ -530,7 +541,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Save Logistics Notes to Supabase & LocalStorage
+  // Save Logistics Notes to Firebase & LocalStorage
   const handleSaveLogisticsNotes = async (orderId) => {
     const notes = logisticsNotesState[orderId] || '';
     setLogisticsSavingId(orderId);
@@ -1023,8 +1034,35 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
               <span className="badge-pill badge-green">{t('admin_badge')}</span>
+              <span
+                className="badge-pill"
+                title={firebaseError || 'Firebase Realtime Database'}
+                style={{
+                  background:
+                    firebaseStatus === 'connected'
+                      ? 'rgba(52, 211, 153, 0.14)'
+                      : firebaseStatus === 'offline'
+                      ? 'rgba(251, 191, 36, 0.16)'
+                      : 'rgba(96, 165, 250, 0.16)',
+                  color:
+                    firebaseStatus === 'connected'
+                      ? '#34D399'
+                      : firebaseStatus === 'offline'
+                      ? '#FBBF24'
+                      : '#60A5FA',
+                  border: '1px solid currentColor',
+                  fontSize: '10px',
+                  padding: '3px 9px'
+                }}
+              >
+                {firebaseStatus === 'connected'
+                  ? `● Firebase подключен${lastSyncTime ? ` • ${lastSyncTime.toLocaleTimeString('ru-RU')}` : ''}`
+                  : firebaseStatus === 'offline'
+                  ? '▲ Офлайн-кэш (нет ответа от Firebase)'
+                  : '◌ Подключение к Firebase...'}
+              </span>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{t('admin_system_title')}</span>
             </div>
             <h1 className="serif-title" style={{ fontSize: 'clamp(22px, 4vw, 36px)', color: 'var(--text-heading)' }}>

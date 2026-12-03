@@ -4,7 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
-import { getStoredOrders, saveOrder, retryOrderSync, fetchCloudOrderById } from '../services/storageService';
+import {
+  getStoredOrders,
+  createStoredOrder,
+  sendTelegramOrderNotification,
+  fetchCloudOrderById
+} from '../services/storageService';
+import { pushCloudOrder } from '../services/cloudOrdersService';
 import confetti from 'canvas-confetti';
 import {
   ShoppingBag,
@@ -270,7 +276,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
         total_price: finalPrice
       };
 
-      const saveResult = await saveOrder(orderPayload, user);
+      const order = createStoredOrder(orderPayload, user);
+      const saveResult = await pushCloudOrder(order);
+      sendTelegramOrderNotification(saveResult.order || order).catch(() => {});
       if (!isMountedRef.current) return;
 
       if (!saveResult.synced) {
@@ -306,7 +314,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
     setRetryingSync(true);
     try {
-      const retryRes = await retryOrderSync(targetOrder);
+      const retryRes = await pushCloudOrder(targetOrder);
       if (!isMountedRef.current) return;
 
       if (retryRes.synced) {

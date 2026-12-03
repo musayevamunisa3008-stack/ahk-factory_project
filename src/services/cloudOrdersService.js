@@ -1,16 +1,48 @@
-import { CLOUD_ORDERS_URL, isCloudOrdersConfigured } from '../config/api';
+import { FIREBASE_URL, FIREBASE_ORDERS_ENDPOINT, isFirebaseConfigured } from '../config/api';
 
 const ORDERS_CACHE_KEY = 'ahk_orders';
 const LEGACY_ORDERS_KEY = 'ahk_orders_db';
 const DELETED_IDS_KEY = 'ahk_deleted_order_ids';
-const CLOUD_OBJECT_NAME = 'ahk_factory_orders';
 const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 600;
+const RETRY_DELAY_MS = 500;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const isUnsynced = (order) =>
-  Boolean(order && (order.synced === false || order._pendingSync === true));
+const notifyOrdersUpdated = (detail = {}) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ahk_orders_updated', { detail }));
+  }
+};
+
+const normalizeOrder = (order) => {
+  if (!order || order.id === undefined || order.id === null) return null;
+  let parsedItems = order.items;
+  if (typeof parsedItems === 'string') {
+    try {
+      parsedItems = JSON.parse(parsedItems);
+    } catch {
+      parsedItems = [];
+    }
+  }
+  const noteVal = order.logistics_notes ?? order.note ?? '';
+  return {
+    ...order,
+    items: Array.isArray(parsedItems) ? parsedItems : [],
+    logistics_notes: noteVal,
+    note: order.note ?? noteVal,
+    total_price: Number(order.total_price) || 0,
+    delivery_fee: Number(order.delivery_fee) || 0
+  };
+};
+
+const sortOrdersByDateDesc = (orders) => {
+  return [...orders].sort((a, b) => {
+    const timeA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+    const timeB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+    if (timeB !== timeA) return timeB - timeA;
+    return String(b?.id || '').localeCompare(String(a?.id || ''));
+  });
+};
 
 const readDeletedOrderIds = () => {
   try {
@@ -27,8 +59,7 @@ const addDeletedOrderId = (orderId) => {
   try {
     const current = readDeletedOrderIds();
     current.add(String(orderId));
-    const arr = Array.from(current).slice(-200);
-    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(arr));
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(current).slice(-200)));
   } catch {}
 };
 
@@ -39,7 +70,9 @@ const readLocalOrders = () => {
       localStorage.getItem(LEGACY_ORDERS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) {
+        return parsed.map(normalizeOrder).filter(Boolean);
+      }
     }
   } catch (e) {
     console.warn('Error reading local orders:', e);
@@ -48,7 +81,7 @@ const readLocalOrders = () => {
 };
 
 const writeLocalOrders = (orders) => {
-  const clean = Array.isArray(orders) ? orders : [];
+  const clean = sortOrdersByDateDesc((orders || []).map(normalizeOrder).filter(Boolean));
   try {
     localStorage.setItem(ORDERS_CACHE_KEY, JSON.stringify(clean));
     localStorage.setItem(LEGACY_ORDERS_KEY, JSON.stringify(clean));
@@ -58,9 +91,8 @@ const writeLocalOrders = (orders) => {
   return clean;
 };
 
-const sanitizeOrderForCloud = (order) => {
-  if (!order) return order;
-  const clean = { ...order, synced: true };
+const sanitizeOrderForFirebase = (order) => {
+  const clean = normalizeOrder({ ...order, synced: true });
   delete clean._pendingSync;
   if (Array.isArray(clean.items)) {
     clean.items = clean.items.map((item) => ({
@@ -74,248 +106,287 @@ const sanitizeOrderForCloud = (order) => {
   return clean;
 };
 
-const extractOrdersArray = (payload) => {
-  if (Array.isArray(payload?.data?.orders)) return payload.data.orders;
-  if (Array.isArray(payload?.orders)) return payload.orders;
-  if (Array.isArray(payload)) return payload;
-  return [];
-};
+const getOrderUrl = (orderId) =>
+  `${FIREBASE_URL}/orders/${encodeURIComponent(String(orderId))}.json`;
 
-const mergeOrdersWithoutDuplicates = (cloudOrders, localUnsyncedOrders) => {
-  const seen = new Set();
-  const merged = [];
-
-  for (const order of localUnsyncedOrders || []) {
-    if (order && order.id !== undefined) {
-      const key = String(order.id);
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(order);
-      }
-    }
-  }
-
-  for (const order of cloudOrders || []) {
-    if (order && order.id !== undefined) {
-      const key = String(order.id);
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push({ ...order, synced: true, _pendingSync: false });
-      }
-    }
-  }
-
-  return merged;
-};
-
-const getLatestCloudOrders = async () => {
-  const res = await fetch(`${CLOUD_ORDERS_URL}?_t=${Date.now()}`, {
-    method: 'GET',
-    cache: 'no-store'
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  const json = await res.json();
-  return extractOrdersArray(json);
-};
-
-const putCloudOrders = async (ordersList) => {
-  const cleanList = ordersList.map(sanitizeOrderForCloud);
-  const bodyStr = JSON.stringify({
-    name: CLOUD_OBJECT_NAME,
-    data: { orders: cleanList }
-  });
+const putSingleOrderToFirebase = async (order) => {
+  const payload = sanitizeOrderForFirebase(order);
+  const bodyStr = JSON.stringify(payload);
   const canKeepAlive = bodyStr.length < 60000;
 
-  const res = await fetch(CLOUD_ORDERS_URL, {
+  const res = await fetch(getOrderUrl(order.id), {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json'
-    },
+    headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
     keepalive: canKeepAlive,
     body: bodyStr
   });
+
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    throw new Error(`Firebase HTTP ${res.status}`);
   }
-  const json = await res.json();
-  return extractOrdersArray(json).map((o) => ({
-    ...o,
-    synced: true,
-    _pendingSync: false
-  }));
+
+  const saved = await res.json();
+  return normalizeOrder({ ...(saved || payload), synced: true, _pendingSync: false });
 };
 
-export const fetchCloudOrders = async () => {
-  const localOrders = readLocalOrders();
-  if (!isCloudOrdersConfigured()) {
-    return { orders: localOrders, fromCloud: false };
+export const pushCloudOrder = async (order) => {
+  if (!order || order.id === undefined || order.id === null) {
+    return { order: null, synced: false, error: 'Некорректные данные заказа' };
   }
 
-  const deletedIds = readDeletedOrderIds();
-
-  try {
-    const cloudList = await getLatestCloudOrders();
-    const freshLocalOrders = readLocalOrders();
-    const cloudIds = new Set(cloudList.map((o) => String(o.id)));
-
-    const unsyncedLocal = freshLocalOrders.filter(
-      (o) =>
-        isUnsynced(o) &&
-        !deletedIds.has(String(o.id)) &&
-        !cloudIds.has(String(o.id))
-    );
-
-    const merged = mergeOrdersWithoutDuplicates(cloudList, unsyncedLocal);
-
-    if (unsyncedLocal.length > 0) {
-      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-        try {
-          const syncedList = await putCloudOrders(merged);
-          const latestLocal = readLocalOrders();
-          const syncedIds = new Set(syncedList.map((o) => String(o.id)));
-          const stillPending = latestLocal.filter(
-            (o) => isUnsynced(o) && !deletedIds.has(String(o.id)) && !syncedIds.has(String(o.id))
-          );
-          const finalMerged = mergeOrdersWithoutDuplicates(syncedList, stillPending);
-          writeLocalOrders(finalMerged);
-          return { orders: finalMerged, fromCloud: true };
-        } catch (pushErr) {
-          if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
-        }
-      }
-      writeLocalOrders(merged);
-      return { orders: merged, fromCloud: true };
-    }
-
-    writeLocalOrders(merged);
-    return { orders: merged, fromCloud: true };
-  } catch (err) {
-    console.warn('Cloud orders GET failed, using localStorage cache:', err);
-  }
-
-  return { orders: localOrders, fromCloud: false };
-};
-
-export const pushCloudOrder = async (newOrder) => {
-  const localOrders = readLocalOrders();
-  const pendingOrder = {
-    ...newOrder,
+  const localPending = normalizeOrder({
+    ...order,
     synced: false,
     _pendingSync: true
-  };
-  const initialLocal = [
-    pendingOrder,
-    ...localOrders.filter((o) => String(o.id) !== String(newOrder.id))
-  ];
-  writeLocalOrders(initialLocal);
+  });
 
-  if (!isCloudOrdersConfigured()) {
+  const existingLocal = readLocalOrders();
+  writeLocalOrders([
+    localPending,
+    ...existingLocal.filter((o) => String(o.id) !== String(order.id))
+  ]);
+
+  if (!isFirebaseConfigured()) {
     return {
-      order: pendingOrder,
+      order: localPending,
       synced: false,
-      error: 'Облачный URL не настроен'
+      error: 'URL Firebase не настроен'
     };
   }
 
-  let lastError = 'Не удалось подключиться к облачному хранилищу';
+  let lastError = 'Не удалось подключиться к Firebase';
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const cloudList = await getLatestCloudOrders();
-      const deletedIds = readDeletedOrderIds();
-      const freshLocal = readLocalOrders();
-      const cleanNewOrder = sanitizeOrderForCloud(newOrder);
-      const otherUnsynced = freshLocal.filter(
-        (o) =>
-          isUnsynced(o) &&
-          String(o.id) !== String(newOrder.id) &&
-          !deletedIds.has(String(o.id))
-      );
-
-      const updatedCloudOrders = mergeOrdersWithoutDuplicates(
-        [cleanNewOrder, ...cloudList.filter((o) => String(o.id) !== String(newOrder.id))],
-        otherUnsynced
-      );
-
-      const savedList = await putCloudOrders(updatedCloudOrders);
-      writeLocalOrders(savedList);
-
-      const confirmedOrder =
-        savedList.find((o) => String(o.id) === String(newOrder.id)) ||
-        cleanNewOrder;
-
-      return {
-        order: { ...confirmedOrder, synced: true, _pendingSync: false },
-        synced: true,
-        error: null
-      };
+      const syncedOrder = await putSingleOrderToFirebase(localPending);
+      const currentLocal = readLocalOrders();
+      writeLocalOrders([
+        syncedOrder,
+        ...currentLocal.filter((o) => String(o.id) !== String(order.id))
+      ]);
+      notifyOrdersUpdated({ order: syncedOrder });
+      return { order: syncedOrder, synced: true, error: null };
     } catch (err) {
-      lastError = err?.message || 'Ошибка соединения с облаком';
-      console.warn(`Cloud order push attempt ${attempt}/${MAX_RETRIES} failed:`, lastError);
+      lastError = err?.message || 'Ошибка соединения с Firebase';
       if (attempt < MAX_RETRIES) {
         await delay(RETRY_DELAY_MS);
       }
     }
   }
 
-  return {
-    order: pendingOrder,
-    synced: false,
-    error: lastError
-  };
+  return { order: localPending, synced: false, error: lastError };
 };
 
-export const updateCloudOrder = async (orderId, patch) => {
+export const fetchCloudOrders = async () => {
   const localOrders = readLocalOrders();
-  const updatedLocal = localOrders.map((o) =>
-    String(o.id) === String(orderId) ? { ...o, ...patch } : o
-  );
-  writeLocalOrders(updatedLocal);
-
-  if (!isCloudOrdersConfigured()) {
-    return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
+  if (!isFirebaseConfigured()) {
+    return { orders: localOrders, fromCloud: false, error: 'Firebase URL не задан' };
   }
 
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+  const deletedIds = readDeletedOrderIds();
+
+  try {
+    const res = await fetch(`${FIREBASE_ORDERS_ENDPOINT}?_t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store'
+    });
+
+    if (!res.ok) {
+      throw new Error(`Firebase HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const rawValues = data && typeof data === 'object' ? Object.values(data) : [];
+    const cloudOrders = rawValues
+      .map(normalizeOrder)
+      .filter(Boolean)
+      .map((o) => ({ ...o, synced: true, _pendingSync: false }));
+
+    const cloudIds = new Set(cloudOrders.map((o) => String(o.id)));
+    const freshLocal = readLocalOrders();
+
+    const unsyncedLocal = freshLocal.filter(
+      (o) =>
+        (o.synced === false || o._pendingSync === true) &&
+        !deletedIds.has(String(o.id)) &&
+        !cloudIds.has(String(o.id))
+    );
+
+    const uploadedOrders = [];
+    const stillUnsynced = [];
+
+    for (const localOrd of unsyncedLocal) {
+      try {
+        const uploaded = await putSingleOrderToFirebase(localOrd);
+        uploadedOrders.push(uploaded);
+      } catch {
+        stillUnsynced.push(localOrd);
+      }
+    }
+
+    const combinedMap = new Map();
+    for (const o of [...cloudOrders, ...uploadedOrders, ...stillUnsynced]) {
+      if (o && o.id !== undefined) {
+        combinedMap.set(String(o.id), o);
+      }
+    }
+
+    const latestLocalAfterUpload = readLocalOrders();
+    for (const o of latestLocalAfterUpload) {
+      if (
+        (o.synced === false || o._pendingSync === true) &&
+        !deletedIds.has(String(o.id)) &&
+        !combinedMap.has(String(o.id))
+      ) {
+        combinedMap.set(String(o.id), o);
+      }
+    }
+
+    const merged = writeLocalOrders(Array.from(combinedMap.values()));
+    return { orders: merged, fromCloud: true, error: null };
+  } catch (err) {
+    console.warn('Firebase GET failed, using localStorage cache:', err);
+    return {
+      orders: localOrders,
+      fromCloud: false,
+      error: err?.message || 'Нет соединения с Firebase'
+    };
+  }
+};
+
+export const fetchCloudOrderById = async (orderId) => {
+  if (isFirebaseConfigured()) {
     try {
-      const cloudList = await getLatestCloudOrders();
-      const updatedCloud = cloudList.map((o) =>
-        String(o.id) === String(orderId) ? { ...o, ...patch } : o
-      );
-      const savedList = await putCloudOrders(updatedCloud);
-      writeLocalOrders(savedList);
-      return savedList.find((o) => String(o.id) === String(orderId)) || null;
+      const res = await fetch(`${getOrderUrl(orderId)}?_t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data === null) {
+          const localMatch = readLocalOrders().find(
+            (o) => String(o.id) === String(orderId)
+          );
+          const isLocalUnsynced = Boolean(
+            localMatch && (localMatch.synced === false || localMatch._pendingSync === true)
+          );
+          return {
+            order: isLocalUnsynced ? localMatch : null,
+            deleted: !isLocalUnsynced,
+            fromCloud: true
+          };
+        }
+
+        const found = normalizeOrder({ ...data, synced: true, _pendingSync: false });
+        if (found) {
+          const current = readLocalOrders();
+          writeLocalOrders([
+            found,
+            ...current.filter((o) => String(o.id) !== String(orderId))
+          ]);
+          return { order: found, deleted: false, fromCloud: true };
+        }
+      }
     } catch (err) {
-      if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
+      console.warn('Firebase single order GET failed:', err);
     }
   }
 
-  return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
+  const localFound =
+    readLocalOrders().find((o) => String(o.id) === String(orderId)) || null;
+  return { order: localFound, deleted: !localFound, fromCloud: false };
+};
+
+export const updateCloudOrderStatus = async (orderId, status, note) => {
+  const updatedAt = new Date().toISOString();
+  const patch = { updatedAt };
+  if (status !== undefined) patch.status = status;
+  if (note !== undefined) {
+    patch.note = note;
+    patch.logistics_notes = note;
+  }
+
+  const currentLocal = readLocalOrders();
+  const updatedLocalList = currentLocal.map((o) =>
+    String(o.id) === String(orderId) ? { ...o, ...patch } : o
+  );
+  writeLocalOrders(updatedLocalList);
+
+  try {
+    const activeStr = localStorage.getItem('ahk_active_completed_order');
+    if (activeStr) {
+      const active = JSON.parse(activeStr);
+      if (String(active?.id) === String(orderId)) {
+        localStorage.setItem(
+          'ahk_active_completed_order',
+          JSON.stringify({ ...active, ...patch })
+        );
+      }
+    }
+  } catch {}
+
+  notifyOrdersUpdated({ orderId, ...patch });
+
+  if (!isFirebaseConfigured()) {
+    return updatedLocalList.find((o) => String(o.id) === String(orderId)) || null;
+  }
+
+  try {
+    const res = await fetch(getOrderUrl(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(patch)
+    });
+
+    if (res.ok) {
+      const patchedFields = await res.json();
+      const latest = readLocalOrders().map((o) =>
+        String(o.id) === String(orderId)
+          ? normalizeOrder({ ...o, ...(patchedFields || patch), synced: true })
+          : o
+      );
+      writeLocalOrders(latest);
+      return latest.find((o) => String(o.id) === String(orderId)) || null;
+    }
+  } catch (err) {
+    console.warn('Firebase PATCH failed, saved locally:', err);
+  }
+
+  return updatedLocalList.find((o) => String(o.id) === String(orderId)) || null;
 };
 
 export const deleteCloudOrder = async (orderId) => {
   addDeletedOrderId(orderId);
-  const localOrders = readLocalOrders();
-  const filteredLocal = localOrders.filter((o) => String(o.id) !== String(orderId));
+  const filteredLocal = readLocalOrders().filter(
+    (o) => String(o.id) !== String(orderId)
+  );
   writeLocalOrders(filteredLocal);
 
-  if (!isCloudOrdersConfigured()) {
-    return true;
-  }
-
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const cloudList = await getLatestCloudOrders();
-      const filteredCloud = cloudList.filter((o) => String(o.id) !== String(orderId));
-      const savedList = await putCloudOrders(filteredCloud);
-      writeLocalOrders(savedList);
-      return true;
-    } catch (err) {
-      if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
+  try {
+    const activeStr = localStorage.getItem('ahk_active_completed_order');
+    if (activeStr) {
+      const active = JSON.parse(activeStr);
+      if (String(active?.id) === String(orderId)) {
+        localStorage.removeItem('ahk_active_completed_order');
+        localStorage.removeItem('ahk_active_order_id');
+      }
     }
+  } catch {}
+
+  notifyOrdersUpdated({ orderId, deleted: true });
+
+  if (!isFirebaseConfigured()) return true;
+
+  try {
+    await fetch(getOrderUrl(orderId), {
+      method: 'DELETE',
+      cache: 'no-store'
+    });
+  } catch (err) {
+    console.warn('Firebase DELETE failed, deleted locally:', err);
   }
 
   return true;

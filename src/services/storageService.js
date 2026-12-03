@@ -1,17 +1,15 @@
 import { INITIAL_PRODUCTS } from '../data/initialProducts';
 import {
-  SUPABASE_URL,
   TELEGRAM_BOT_TOKEN,
   TELEGRAM_CHAT_ID,
-  isSupabaseConfigured,
-  isTelegramConfigured,
-  getSupabaseHeaders
+  isTelegramConfigured
 } from '../config/api';
 import {
-  fetchCloudOrders as fetchJsonBlobOrders,
-  pushCloudOrder as pushJsonBlobOrder,
-  updateCloudOrder as updateJsonBlobOrder,
-  deleteCloudOrder as deleteJsonBlobOrder
+  fetchCloudOrders as fetchFirebaseOrders,
+  fetchCloudOrderById as fetchFirebaseOrderById,
+  pushCloudOrder,
+  updateCloudOrderStatus,
+  deleteCloudOrder
 } from './cloudOrdersService';
 
 const STORAGE_KEYS = {
@@ -299,73 +297,14 @@ export const createStoredOrder = (orderData, user) => {
 
 export const saveOrder = async (orderData, user) => {
   const localOrder = createStoredOrder(orderData, user);
-  let finalOrder = { ...localOrder };
-  let synced = false;
-  let syncError = null;
-
-  if (isSupabaseConfigured()) {
-    try {
-      const cloudPayload = {
-        id: localOrder.id,
-        user_id: localOrder.user_id,
-        user_name: localOrder.user_name,
-        user_email: localOrder.user_email,
-        phone: localOrder.phone,
-        address: localOrder.address,
-        payment_method: localOrder.payment_method,
-        customer_notes: localOrder.customer_notes,
-        logistics_notes: localOrder.logistics_notes,
-        promo_code: localOrder.promo_code,
-        delivery_fee: localOrder.delivery_fee,
-        total_price: localOrder.total_price,
-        status: localOrder.status,
-        created_at: localOrder.created_at,
-        items: localOrder.items
-      };
-
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
-        method: 'POST',
-        headers: getSupabaseHeaders({ Prefer: 'return=representation' }),
-        body: JSON.stringify(cloudPayload)
-      });
-
-      if (res.ok) {
-        const created = await res.json();
-        const cloudRow = Array.isArray(created) ? created[0] : created;
-        if (cloudRow && cloudRow.id) {
-          finalOrder = { ...normalizeOrder(cloudRow), synced: true, _pendingSync: false };
-          synced = true;
-          const cached = getStoredOrders().map((o) =>
-            String(o.id) === String(localOrder.id) ? finalOrder : o
-          );
-          writeOrdersCache(cached);
-          try {
-            localStorage.setItem(STORAGE_KEYS.ACTIVE_ORDER, JSON.stringify(finalOrder));
-            localStorage.setItem('ahk_active_order_id', String(finalOrder.id));
-          } catch {}
-        }
-      } else {
-        syncError = `HTTP ${res.status}`;
-      }
-    } catch (err) {
-      syncError = err?.message || 'Ошибка соединения с Supabase';
-      console.warn('Supabase order upload failed, kept in localStorage:', err);
-    }
-  } else {
-    const cloudResult = await pushJsonBlobOrder(localOrder);
-    finalOrder = cloudResult.order;
-    synced = cloudResult.synced;
-    syncError = cloudResult.error;
-  }
-
-  sendTelegramOrderNotification(finalOrder).catch(() => {});
-
-  return { order: finalOrder, synced, error: syncError };
+  const cloudResult = await pushCloudOrder(localOrder);
+  sendTelegramOrderNotification(cloudResult.order || localOrder).catch(() => {});
+  return cloudResult;
 };
 
 export const retryOrderSync = async (order) => {
   if (!order) return { order: null, synced: false, error: 'Заказ не найден' };
-  const result = await pushJsonBlobOrder(order);
+  const result = await pushCloudOrder(order);
   if (result.synced) {
     notify('ahk_orders_updated', { order: result.order });
   }
@@ -373,83 +312,11 @@ export const retryOrderSync = async (order) => {
 };
 
 export const fetchCloudOrders = async () => {
-  const localOrders = getStoredOrders();
-
-  if (!isSupabaseConfigured()) {
-    return await fetchJsonBlobOrders();
-  }
-
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/orders?select=*&order=created_at.desc`,
-      {
-        method: 'GET',
-        headers: getSupabaseHeaders()
-      }
-    );
-
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        const cloudOrders = data.map(normalizeOrder).filter(Boolean);
-        const cloudIds = new Set(cloudOrders.map((o) => String(o.id)));
-        const pendingLocal = localOrders.filter(
-          (o) => o._pendingSync && !cloudIds.has(String(o.id))
-        );
-        const merged = [...pendingLocal, ...cloudOrders];
-        writeOrdersCache(merged);
-        return { orders: merged, fromCloud: true };
-      }
-    }
-  } catch (err) {
-    console.warn('Supabase orders fetch failed, using localStorage cache:', err);
-  }
-
-  return { orders: localOrders, fromCloud: false };
+  return await fetchFirebaseOrders();
 };
 
 export const fetchCloudOrderById = async (orderId) => {
-  if (isSupabaseConfigured()) {
-    try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}&select=*`,
-        {
-          method: 'GET',
-          headers: getSupabaseHeaders()
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          if (data.length === 0) {
-            return { order: null, deleted: true, fromCloud: true };
-          }
-          const found = normalizeOrder(data[0]);
-          const cached = getStoredOrders();
-          const updated = cached.some((o) => String(o.id) === String(orderId))
-            ? cached.map((o) => (String(o.id) === String(orderId) ? found : o))
-            : [found, ...cached];
-          writeOrdersCache(updated);
-          return { order: found, deleted: false, fromCloud: true };
-        }
-      }
-    } catch (err) {
-      console.warn('Supabase single order fetch failed:', err);
-    }
-  } else {
-    const { orders: jsonBlobOrders, fromCloud } = await fetchJsonBlobOrders();
-    const found = jsonBlobOrders.find((o) => String(o.id) === String(orderId)) || null;
-    const localMatch = getStoredOrders().find((o) => String(o.id) === String(orderId)) || null;
-    const isLocalUnsynced = Boolean(localMatch && (localMatch.synced === false || localMatch._pendingSync === true));
-    return {
-      order: found || localMatch,
-      deleted: fromCloud && !found && !isLocalUnsynced,
-      fromCloud
-    };
-  }
-
-  const localFound = getStoredOrders().find((o) => String(o.id) === String(orderId)) || null;
-  return { order: localFound, deleted: !localFound, fromCloud: false };
+  return await fetchFirebaseOrderById(orderId);
 };
 
 export const updateStoredOrderStatus = (orderId, newStatus) => {
@@ -479,26 +346,7 @@ export const updateStoredOrderStatus = (orderId, newStatus) => {
 };
 
 export const updateOrderStatusInCloud = async (orderId, newStatus) => {
-  const updatedOrder = updateStoredOrderStatus(orderId, newStatus);
-
-  if (isSupabaseConfigured()) {
-    try {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}`,
-        {
-          method: 'PATCH',
-          headers: getSupabaseHeaders({ Prefer: 'return=representation' }),
-          body: JSON.stringify({ status: newStatus })
-        }
-      );
-    } catch (err) {
-      console.warn('Supabase status update failed:', err);
-    }
-  } else {
-    await updateJsonBlobOrder(orderId, { status: newStatus });
-  }
-
-  return updatedOrder;
+  return await updateCloudOrderStatus(orderId, newStatus, undefined);
 };
 
 export const updateStoredOrderLogistics = (orderId, notes) => {
@@ -506,7 +354,7 @@ export const updateStoredOrderLogistics = (orderId, notes) => {
   let updatedOrder = null;
   const updatedOrders = allOrders.map((o) => {
     if (String(o.id) === String(orderId)) {
-      updatedOrder = { ...o, logistics_notes: notes };
+      updatedOrder = { ...o, logistics_notes: notes, note: notes };
       return updatedOrder;
     }
     return o;
@@ -518,26 +366,7 @@ export const updateStoredOrderLogistics = (orderId, notes) => {
 };
 
 export const updateOrderLogisticsInCloud = async (orderId, notes) => {
-  const updatedOrder = updateStoredOrderLogistics(orderId, notes);
-
-  if (isSupabaseConfigured()) {
-    try {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}`,
-        {
-          method: 'PATCH',
-          headers: getSupabaseHeaders({ Prefer: 'return=representation' }),
-          body: JSON.stringify({ logistics_notes: notes })
-        }
-      );
-    } catch (err) {
-      console.warn('Supabase logistics update failed:', err);
-    }
-  } else {
-    await updateJsonBlobOrder(orderId, { logistics_notes: notes });
-  }
-
-  return updatedOrder;
+  return await updateCloudOrderStatus(orderId, undefined, notes);
 };
 
 export const deleteStoredOrder = (orderId) => {
@@ -561,25 +390,7 @@ export const deleteStoredOrder = (orderId) => {
 };
 
 export const deleteOrderInCloud = async (orderId) => {
-  deleteStoredOrder(orderId);
-
-  if (isSupabaseConfigured()) {
-    try {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}`,
-        {
-          method: 'DELETE',
-          headers: getSupabaseHeaders()
-        }
-      );
-    } catch (err) {
-      console.warn('Supabase delete order failed:', err);
-    }
-  } else {
-    await deleteJsonBlobOrder(orderId);
-  }
-
-  return true;
+  return await deleteCloudOrder(orderId);
 };
 
 export const getStoredUsers = () => {

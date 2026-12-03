@@ -1,40 +1,20 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-export const CLOUD_ORDERS_URL = (
-  import.meta.env.VITE_CLOUD_ORDERS_URL ||
-  'https://api.restful-api.dev/objects/ff808181a2289a8e01a23c3ad59d701c'
+export const FIREBASE_URL = (
+  import.meta.env.VITE_FIREBASE_URL || 'https://ahk-factory-default-rtdb.firebaseio.com'
 ).replace(/\/+$/, '');
 
-export const SUPABASE_URL = (
-  import.meta.env.VITE_SUPABASE_URL || '[ВСТАВЬ_SUPABASE_URL]'
-).replace(/\/+$/, '');
-
-export const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY || '[ВСТАВЬ_SUPABASE_ANON_KEY]';
+export const FIREBASE_ORDERS_ENDPOINT = `${FIREBASE_URL}/orders.json`;
 
 export const TELEGRAM_BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
 export const TELEGRAM_CHAT_ID = import.meta.env.VITE_TELEGRAM_CHAT_ID || '';
 
-export const isCloudOrdersConfigured = () =>
-  Boolean(CLOUD_ORDERS_URL) && CLOUD_ORDERS_URL.startsWith('https://');
-
-export const isSupabaseConfigured = () =>
-  Boolean(SUPABASE_URL) &&
-  Boolean(SUPABASE_ANON_KEY) &&
-  SUPABASE_URL.startsWith('http') &&
-  !SUPABASE_URL.includes('[ВСТАВЬ_') &&
-  !SUPABASE_ANON_KEY.includes('[ВСТАВЬ_');
+export const isFirebaseConfigured = () =>
+  Boolean(FIREBASE_URL) && FIREBASE_URL.startsWith('https://');
 
 export const isTelegramConfigured = () =>
   Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_BOT_TOKEN.trim()) &&
   Boolean(TELEGRAM_CHAT_ID && String(TELEGRAM_CHAT_ID).trim());
-
-export const getSupabaseHeaders = (extra = {}) => ({
-  'Content-Type': 'application/json',
-  apikey: SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-  ...extra
-});
 
 export const getApiUrl = (endpoint = '') => {
   if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
