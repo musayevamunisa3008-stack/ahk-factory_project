@@ -1,8 +1,8 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-export const JSONBLOB_API_BASE = 'https://jsonblob.com/api/jsonBlob';
-export const JSONBLOB_URL = (
-  import.meta.env.VITE_JSONBLOB_URL || ''
+export const CLOUD_ORDERS_URL = (
+  import.meta.env.VITE_CLOUD_ORDERS_URL ||
+  'https://api.restful-api.dev/objects/ff808181a2289a8e01a23c3ad59d701c'
 ).replace(/\/+$/, '');
 
 export const SUPABASE_URL = (
@@ -15,8 +15,8 @@ export const SUPABASE_ANON_KEY =
 export const TELEGRAM_BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
 export const TELEGRAM_CHAT_ID = import.meta.env.VITE_TELEGRAM_CHAT_ID || '';
 
-export const isJsonBlobConfigured = () =>
-  Boolean(JSONBLOB_URL) && JSONBLOB_URL.startsWith('https://jsonblob.com/api/jsonBlob/');
+export const isCloudOrdersConfigured = () =>
+  Boolean(CLOUD_ORDERS_URL) && CLOUD_ORDERS_URL.startsWith('https://');
 
 export const isSupabaseConfigured = () =>
   Boolean(SUPABASE_URL) &&

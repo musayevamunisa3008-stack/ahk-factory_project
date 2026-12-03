@@ -223,7 +223,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           setOrders(latestOrders);
           setStats(getComputedAdminStats(latestOrders));
         }
-      }, 10000);
+      }, 5000);
 
       return () => {
         clearInterval(interval);

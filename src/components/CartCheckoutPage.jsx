@@ -176,7 +176,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
     };
 
     syncStatus();
-    const interval = setInterval(syncStatus, 10000);
+    const interval = setInterval(syncStatus, 5000);
     const onOrdersUpdated = () => syncStatus();
     window.addEventListener('ahk_orders_updated', onOrdersUpdated);
 

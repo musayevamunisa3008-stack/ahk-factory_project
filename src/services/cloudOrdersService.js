@@ -1,8 +1,8 @@
-import { JSONBLOB_API_BASE, JSONBLOB_URL, isJsonBlobConfigured } from '../config/api';
+import { CLOUD_ORDERS_URL, isCloudOrdersConfigured } from '../config/api';
 
 const ORDERS_CACHE_KEY = 'ahk_orders';
 const LEGACY_ORDERS_KEY = 'ahk_orders_db';
-const DYNAMIC_BLOB_URL_KEY = 'ahk_jsonblob_url';
+const CLOUD_OBJECT_NAME = 'ahk_factory_orders';
 
 const readLocalOrders = () => {
   try {
@@ -28,6 +28,29 @@ const writeLocalOrders = (orders) => {
     console.warn('Error writing local orders:', e);
   }
   return clean;
+};
+
+const sanitizeOrderForCloud = (order) => {
+  if (!order) return order;
+  const clean = { ...order };
+  delete clean._pendingSync;
+  if (Array.isArray(clean.items)) {
+    clean.items = clean.items.map((item) => ({
+      ...item,
+      image_url:
+        item.image_url && item.image_url.startsWith('data:') && item.image_url.length > 512
+          ? '/images/table-walnut.jpg'
+          : item.image_url || ''
+    }));
+  }
+  return clean;
+};
+
+const extractOrdersArray = (payload) => {
+  if (Array.isArray(payload?.data?.orders)) return payload.data.orders;
+  if (Array.isArray(payload?.orders)) return payload.orders;
+  if (Array.isArray(payload)) return payload;
+  return [];
 };
 
 const mergeOrdersWithoutDuplicates = (cloudOrders, localOrders) => {
@@ -57,89 +80,59 @@ const mergeOrdersWithoutDuplicates = (cloudOrders, localOrders) => {
   return merged;
 };
 
-export const getActiveBlobUrl = () => {
-  if (isJsonBlobConfigured()) {
-    return JSONBLOB_URL;
+const getLatestCloudOrders = async () => {
+  const res = await fetch(`${CLOUD_ORDERS_URL}?_t=${Date.now()}`, {
+    method: 'GET'
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
   }
-  try {
-    const saved = localStorage.getItem(DYNAMIC_BLOB_URL_KEY);
-    if (saved && saved.startsWith('https://jsonblob.com/api/jsonBlob/')) {
-      return saved;
-    }
-  } catch {}
-  return '';
+  const json = await res.json();
+  return extractOrdersArray(json);
 };
 
-export const ensureCloudBlobUrl = async () => {
-  const existing = getActiveBlobUrl();
-  if (existing) return existing;
-
-  try {
-    const res = await fetch(JSONBLOB_API_BASE, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify({ orders: [] })
-    });
-
-    if (res.ok) {
-      const locationHeader = res.headers.get('Location');
-      const blobId = res.headers.get('X-jsonblob-id');
-      let resolvedUrl = '';
-
-      if (locationHeader) {
-        resolvedUrl = locationHeader.startsWith('http')
-          ? locationHeader
-          : `${JSONBLOB_API_BASE}/${locationHeader.replace(/^\/+/, '').split('/').pop()}`;
-      } else if (blobId) {
-        resolvedUrl = `${JSONBLOB_API_BASE}/${blobId}`;
-      }
-
-      if (resolvedUrl) {
-        try {
-          localStorage.setItem(DYNAMIC_BLOB_URL_KEY, resolvedUrl);
-        } catch {}
-        return resolvedUrl;
-      }
-    }
-  } catch (err) {
-    console.warn('Could not auto-initialize JSONBlob storage:', err);
+const putCloudOrders = async (ordersList) => {
+  const cleanList = ordersList.map(sanitizeOrderForCloud);
+  const res = await fetch(CLOUD_ORDERS_URL, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      name: CLOUD_OBJECT_NAME,
+      data: { orders: cleanList }
+    })
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
   }
-
-  return '';
+  const json = await res.json();
+  return extractOrdersArray(json);
 };
 
 export const fetchCloudOrders = async () => {
   const localOrders = readLocalOrders();
-  const blobUrl = await ensureCloudBlobUrl();
-
-  if (!blobUrl) {
+  if (!isCloudOrdersConfigured()) {
     return { orders: localOrders, fromCloud: false };
   }
 
   try {
-    const res = await fetch(blobUrl, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json'
-      }
-    });
+    const cloudList = await getLatestCloudOrders();
+    const pendingLocal = localOrders.filter((o) => o && o._pendingSync);
+    const merged = mergeOrdersWithoutDuplicates(cloudList, pendingLocal);
 
-    if (res.ok) {
-      const data = await res.json();
-      const cloudList = Array.isArray(data?.orders)
-        ? data.orders
-        : Array.isArray(data)
-        ? data
-        : [];
-      const merged = mergeOrdersWithoutDuplicates(cloudList, localOrders);
-      writeLocalOrders(merged);
-      return { orders: merged, fromCloud: true };
+    if (pendingLocal.length > 0) {
+      try {
+        const syncedList = await putCloudOrders(merged);
+        writeLocalOrders(syncedList);
+        return { orders: syncedList, fromCloud: true };
+      } catch {}
     }
+
+    writeLocalOrders(merged);
+    return { orders: merged, fromCloud: true };
   } catch (err) {
-    console.warn('JSONBlob GET failed, falling back to localStorage:', err);
+    console.warn('Cloud orders GET failed, using localStorage cache:', err);
   }
 
   return { orders: localOrders, fromCloud: false };
@@ -154,45 +147,23 @@ export const pushCloudOrder = async (newOrder) => {
   ];
   writeLocalOrders(initialLocal);
 
-  const blobUrl = await ensureCloudBlobUrl();
-  if (!blobUrl) {
+  if (!isCloudOrdersConfigured()) {
     return pendingOrder;
   }
 
   try {
-    let cloudList = [];
-    const getRes = await fetch(blobUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' }
-    });
-    if (getRes.ok) {
-      const data = await getRes.json();
-      cloudList = Array.isArray(data?.orders) ? data.orders : [];
-    }
-
-    const cleanNewOrder = { ...newOrder };
-    delete cleanNewOrder._pendingSync;
-
+    const cloudList = await getLatestCloudOrders().catch(() => []);
+    const cleanNewOrder = sanitizeOrderForCloud(newOrder);
     const updatedCloudOrders = [
       cleanNewOrder,
       ...cloudList.filter((o) => String(o.id) !== String(newOrder.id))
     ];
 
-    const putRes = await fetch(blobUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify({ orders: updatedCloudOrders })
-    });
-
-    if (putRes.ok) {
-      writeLocalOrders(updatedCloudOrders);
-      return cleanNewOrder;
-    }
+    const savedList = await putCloudOrders(updatedCloudOrders);
+    writeLocalOrders(savedList);
+    return savedList.find((o) => String(o.id) === String(newOrder.id)) || cleanNewOrder;
   } catch (err) {
-    console.warn('JSONBlob push failed, kept in localStorage:', err);
+    console.warn('Cloud order PUT failed, kept in localStorage:', err);
   }
 
   return pendingOrder;
@@ -205,37 +176,20 @@ export const updateCloudOrder = async (orderId, patch) => {
   );
   writeLocalOrders(updatedLocal);
 
-  const blobUrl = await ensureCloudBlobUrl();
-  if (!blobUrl) return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
+  if (!isCloudOrdersConfigured()) {
+    return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
+  }
 
   try {
-    const getRes = await fetch(blobUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' }
-    });
-    if (getRes.ok) {
-      const data = await getRes.json();
-      const cloudList = Array.isArray(data?.orders) ? data.orders : [];
-      const updatedCloud = cloudList.map((o) =>
-        String(o.id) === String(orderId) ? { ...o, ...patch } : o
-      );
-
-      const putRes = await fetch(blobUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({ orders: updatedCloud })
-      });
-
-      if (putRes.ok) {
-        writeLocalOrders(updatedCloud);
-        return updatedCloud.find((o) => String(o.id) === String(orderId)) || null;
-      }
-    }
+    const cloudList = await getLatestCloudOrders();
+    const updatedCloud = cloudList.map((o) =>
+      String(o.id) === String(orderId) ? { ...o, ...patch } : o
+    );
+    const savedList = await putCloudOrders(updatedCloud);
+    writeLocalOrders(savedList);
+    return savedList.find((o) => String(o.id) === String(orderId)) || null;
   } catch (err) {
-    console.warn('JSONBlob update failed, applied locally:', err);
+    console.warn('Cloud update failed, applied locally:', err);
   }
 
   return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
@@ -246,34 +200,17 @@ export const deleteCloudOrder = async (orderId) => {
   const filteredLocal = localOrders.filter((o) => String(o.id) !== String(orderId));
   writeLocalOrders(filteredLocal);
 
-  const blobUrl = await ensureCloudBlobUrl();
-  if (!blobUrl) return true;
+  if (!isCloudOrdersConfigured()) {
+    return true;
+  }
 
   try {
-    const getRes = await fetch(blobUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' }
-    });
-    if (getRes.ok) {
-      const data = await getRes.json();
-      const cloudList = Array.isArray(data?.orders) ? data.orders : [];
-      const filteredCloud = cloudList.filter((o) => String(o.id) !== String(orderId));
-
-      const putRes = await fetch(blobUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({ orders: filteredCloud })
-      });
-
-      if (putRes.ok) {
-        writeLocalOrders(filteredCloud);
-      }
-    }
+    const cloudList = await getLatestCloudOrders();
+    const filteredCloud = cloudList.filter((o) => String(o.id) !== String(orderId));
+    const savedList = await putCloudOrders(filteredCloud);
+    writeLocalOrders(savedList);
   } catch (err) {
-    console.warn('JSONBlob delete failed, deleted locally:', err);
+    console.warn('Cloud delete failed, deleted locally:', err);
   }
 
   return true;
