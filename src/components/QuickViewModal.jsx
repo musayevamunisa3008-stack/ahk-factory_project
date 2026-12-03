@@ -135,28 +135,9 @@ export const QuickViewModal = ({ product, onClose }) => {
           <X size={18} />
         </button>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(320px, 460px) 1fr',
-            overflowY: 'auto',
-            maxHeight: '92vh'
-          }}
-          className="quickview-grid"
-        >
+        <div className="quickview-grid">
           {/* Left Column: Reactive Image Preview */}
-          <div
-            style={{
-              position: 'relative',
-              background: '#07080A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '420px',
-              borderRight: '1px solid var(--border-subtle)',
-              overflow: 'hidden'
-            }}
-          >
+          <div className="quickview-img-col">
             <img
               src={resolveAssetUrl(currentPreviewImage)}
               alt={item.title}
@@ -205,11 +186,12 @@ export const QuickViewModal = ({ product, onClose }) => {
           {/* Right Column: Customizer & Details */}
           <div
             style={{
-              padding: '32px 28px',
+              padding: '22px 18px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              overflowY: 'auto'
+              overflowY: 'auto',
+              minWidth: 0
             }}
           >
             <div>
@@ -229,9 +211,9 @@ export const QuickViewModal = ({ product, onClose }) => {
               <h2
                 style={{
                   fontFamily: 'var(--font-heading)',
-                  fontSize: '24px',
+                  fontSize: '22px',
                   fontWeight: '700',
-                  color: '#F8F6F2',
+                  color: 'var(--text-heading)',
                   marginBottom: '10px',
                   lineHeight: '1.25'
                 }}
@@ -280,7 +262,7 @@ export const QuickViewModal = ({ product, onClose }) => {
                     marginBottom: '8px'
                   }}
                 >
-                  <span style={{ fontSize: '13px', fontWeight: '600', color: '#F8F6F2' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-heading)' }}>
                     🪵 {t('custom_wood_label') || 'Порода массива'}:
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--wood-light)', fontWeight: '600' }}>
@@ -331,7 +313,7 @@ export const QuickViewModal = ({ product, onClose }) => {
                       marginBottom: '8px'
                     }}
                   >
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#F8F6F2' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-heading)' }}>
                       🧵 {t('custom_fabric_label') || 'Обивка / ткань'}:
                     </span>
                     <span style={{ fontSize: '12px', color: 'var(--wood-light)', fontWeight: '600' }}>
@@ -393,7 +375,7 @@ export const QuickViewModal = ({ product, onClose }) => {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Ruler size={16} color="var(--wood-warm)" />
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#F8F6F2' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-heading)' }}>
                       {t('custom_badge_cart') || 'Индивидуальные размеры'}
                     </span>
                   </div>

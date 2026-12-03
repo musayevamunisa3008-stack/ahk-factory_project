@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useDeviceMode } from '../context/DeviceModeContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   ShoppingBag,
   User,
@@ -12,10 +13,10 @@ import {
   Package,
   ChevronDown,
   Sparkles,
-  Globe,
-  Coins,
   Smartphone,
-  Monitor
+  Monitor,
+  Sun,
+  Moon
 } from 'lucide-react';
 
 export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
@@ -24,6 +25,7 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
   const { lang, changeLanguage, t } = useLanguage();
   const { currency, setCurrency, formatPrice } = useCurrency();
   const { isMobile, toggleDeviceMode } = useDeviceMode();
+  const { isDark, toggleTheme } = useTheme();
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
@@ -35,71 +37,71 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
     { code: 'tr', label: 'Türkçe', flag: '🇹🇷' }
   ];
 
-  const currentLangObj = languages.find(l => l.code === lang) || languages[1];
+  const currentLangObj = languages.find((l) => l.code === lang) || languages[1];
 
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 500,
-        backgroundColor: 'rgba(12, 13, 15, 0.92)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-        transition: 'all 0.3s ease'
-      }}
-    >
-      <div
-        className="container"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          height: '84px',
-          gap: '16px'
-        }}
-      >
+    <header className="site-header">
+      <div className="container header-inner">
         {/* Brand Logo */}
         <div
           onClick={() => setActivePage('home')}
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            gap: '8px',
             cursor: 'pointer',
             userSelect: 'none',
-            flexShrink: 0
+            flexShrink: 0,
+            minWidth: 0
           }}
         >
           <div
+            className="desktop-only"
             style={{
-              width: '42px',
-              height: '42px',
+              width: '40px',
+              height: '40px',
               borderRadius: '12px',
               background: 'linear-gradient(135deg, #E0B68A 0%, #C89B6D 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 15px rgba(200, 155, 109, 0.3)'
+              boxShadow: '0 4px 15px rgba(200, 155, 109, 0.3)',
+              flexShrink: 0
             }}
           >
-            <Sparkles size={22} color="#0C0D0F" />
+            <Sparkles size={20} color="#0C0D0F" />
           </div>
-          <div>
+          <div
+            className="mobile-only"
+            style={{
+              width: '30px',
+              height: '30px',
+              borderRadius: '8px',
+              background: 'linear-gradient(135deg, #E0B68A 0%, #C89B6D 100%)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
+            <Sparkles size={15} color="#0C0D0F" />
+          </div>
+          <div style={{ minWidth: 0 }}>
             <div
+              className="navbar-brand-title"
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: '22px',
                 fontWeight: '800',
-                letterSpacing: '0.08em',
-                color: '#F8F6F2',
-                lineHeight: 1.1
+                letterSpacing: '0.04em',
+                color: 'var(--text-heading)',
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap'
               }}
             >
-              Ahk Factory
+              <span className="desktop-only" style={{ fontSize: '21px' }}>Ahk Factory</span>
+              <span className="mobile-only" style={{ fontSize: '15px' }}>Ahk Factory</span>
             </div>
             <div
+              className="desktop-only"
               style={{
                 fontSize: '11px',
                 letterSpacing: '0.14em',
@@ -113,8 +115,8 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
           </div>
         </div>
 
-        {/* Navigation Links */}
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '26px' }}>
+        {/* Desktop Navigation Links */}
+        <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
           <button
             onClick={() => setActivePage('home')}
             style={{
@@ -124,9 +126,9 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
               fontSize: '15px',
               fontWeight: activePage === 'home' ? '600' : '500',
               cursor: 'pointer',
-              transition: 'all 0.2s',
               position: 'relative',
-              padding: '8px 0'
+              padding: '8px 0',
+              whiteSpace: 'nowrap'
             }}
           >
             {t('nav_home')}
@@ -154,9 +156,9 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
               fontSize: '15px',
               fontWeight: activePage === 'catalog' ? '600' : '500',
               cursor: 'pointer',
-              transition: 'all 0.2s',
               position: 'relative',
-              padding: '8px 0'
+              padding: '8px 0',
+              whiteSpace: 'nowrap'
             }}
           >
             {t('nav_catalog')}
@@ -190,44 +192,66 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
               fontSize: '15px',
               fontWeight: '500',
               cursor: 'pointer',
-              transition: 'all 0.2s',
-              padding: '8px 0'
+              padding: '8px 0',
+              whiteSpace: 'nowrap'
             }}
           >
             {t('nav_about')}
           </button>
         </nav>
 
-        {/* Right Controls: Device Mode, Currency Switcher, Language Switcher, Cart, User, Admin */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {/* Device Mode Toggle (Mobile / Desktop) */}
+        {/* Right Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {/* Device Mode Toggle (Desktop only) */}
           <button
             onClick={toggleDeviceMode}
+            className="desktop-only"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
               padding: '6px 10px',
-              background: isMobile ? 'rgba(200, 155, 109, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+              background: isMobile ? 'rgba(200, 155, 109, 0.2)' : 'var(--bg-surface-subtle)',
               border: `1px solid ${isMobile ? 'var(--wood-warm)' : 'var(--border-subtle)'}`,
               borderRadius: 'var(--radius-sm)',
               color: isMobile ? 'var(--wood-light)' : 'var(--text-secondary)',
               fontSize: '12px',
               fontWeight: '700',
-              cursor: 'pointer',
-              transition: 'all 0.2s'
+              cursor: 'pointer'
             }}
-            title={isMobile ? 'Переключить на Ноутбук / ПК (Desktop)' : 'Переключить на Телефон (Mobile)'}
+            title={isMobile ? 'Desktop' : 'Mobile'}
           >
             {isMobile ? <Smartphone size={14} color="var(--wood-light)" /> : <Monitor size={14} />}
-            <span className="hide-on-mobile">{isMobile ? 'Mobile' : 'Desktop'}</span>
+            <span>{isMobile ? 'Mobile' : 'Desktop'}</span>
           </button>
 
-          {/* Currency Toggle (UZS / USD) */}
+          {/* Compact Currency Switcher (UZS / USD) */}
+          <button
+            onClick={() => setCurrency(currency === 'UZS' ? 'USD' : 'UZS')}
+            className="mobile-only"
+            style={{
+              height: '30px',
+              padding: '0 8px',
+              background: 'var(--bg-surface-subtle)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '999px',
+              color: 'var(--wood-light)',
+              fontSize: '11px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+            aria-label="Currency"
+          >
+            {currency}
+          </button>
+
           <div
+            className="desktop-only"
             style={{
               display: 'flex',
-              background: 'rgba(255, 255, 255, 0.05)',
+              background: 'var(--bg-surface-subtle)',
               border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-sm)',
               padding: '2px'
@@ -240,11 +264,10 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                 color: currency === 'UZS' ? '#0C0D0F' : 'var(--text-secondary)',
                 border: 'none',
                 borderRadius: '6px',
-                padding: '5px 9px',
+                padding: '5px 8px',
                 fontSize: '12px',
                 fontWeight: '700',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
+                cursor: 'pointer'
               }}
             >
               UZS
@@ -256,14 +279,13 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                 color: currency === 'USD' ? '#0C0D0F' : 'var(--text-secondary)',
                 border: 'none',
                 borderRadius: '6px',
-                padding: '5px 9px',
+                padding: '5px 8px',
                 fontSize: '12px',
                 fontWeight: '700',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
+                cursor: 'pointer'
               }}
             >
-              USD ($)
+              USD
             </button>
           </div>
 
@@ -274,21 +296,21 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '6px 10px',
-                background: 'rgba(255, 255, 255, 0.05)',
+                gap: '4px',
+                height: '30px',
+                padding: '0 8px',
+                background: 'var(--bg-surface-subtle)',
                 border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
+                borderRadius: '999px',
                 color: 'var(--text-primary)',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
+                fontSize: '11px',
+                fontWeight: '700',
+                cursor: 'pointer'
               }}
             >
-              <span>{currentLangObj.flag}</span>
+              <span style={{ fontSize: '13px', lineHeight: 1 }}>{currentLangObj.flag}</span>
               <span style={{ textTransform: 'uppercase' }}>{currentLangObj.code}</span>
-              <ChevronDown size={13} color="var(--text-muted)" />
+              <ChevronDown size={11} color="var(--text-muted)" />
             </button>
 
             {langDropdownOpen && (
@@ -297,7 +319,7 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                   position: 'absolute',
                   top: 'calc(100% + 6px)',
                   right: 0,
-                  width: '150px',
+                  width: '146px',
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-accent)',
                   borderRadius: 'var(--radius-md)',
@@ -337,42 +359,64 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
             )}
           </div>
 
-          {/* Cart Button */}
+          {/* Theme Toggle Pill */}
+          <button
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Светлая тема' : 'Тёмная тема'}
+            title={isDark ? 'Светлая тема' : 'Тёмная тема'}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '30px',
+              height: '30px',
+              borderRadius: '999px',
+              background: 'var(--bg-surface-subtle)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--wood-light)',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            {isDark ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+
+          {/* Desktop Cart Button */}
           <button
             onClick={() => setActivePage('cart')}
+            className="desktop-only"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '8px 14px',
+              padding: '8px 12px',
               borderRadius: 'var(--radius-md)',
-              background: activePage === 'cart' ? 'rgba(200, 155, 109, 0.18)' : 'rgba(255, 255, 255, 0.05)',
+              background: activePage === 'cart' ? 'rgba(200, 155, 109, 0.18)' : 'var(--bg-surface-subtle)',
               border: `1px solid ${activePage === 'cart' ? 'var(--wood-warm)' : 'var(--border-subtle)'}`,
               color: 'var(--text-primary)',
               cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              position: 'relative'
+              position: 'relative',
+              whiteSpace: 'nowrap'
             }}
           >
             <div style={{ position: 'relative', display: 'flex' }}>
-              <ShoppingBag size={18} color={activePage === 'cart' ? 'var(--wood-light)' : '#E0B68A'} />
+              <ShoppingBag size={17} color={activePage === 'cart' ? 'var(--wood-light)' : 'var(--wood-warm)'} />
               {cartCount > 0 && (
                 <span
                   style={{
                     position: 'absolute',
                     top: '-7px',
-                    right: '-9px',
+                    right: '-8px',
                     backgroundColor: 'var(--wood-warm)',
                     color: '#0C0D0F',
-                    fontSize: '11px',
+                    fontSize: '10px',
                     fontWeight: '800',
-                    width: '17px',
-                    height: '17px',
+                    width: '16px',
+                    height: '16px',
                     borderRadius: '50%',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 2px 8px rgba(200, 155, 109, 0.5)'
+                    justifyContent: 'center'
                   }}
                 >
                   {cartCount}
@@ -384,30 +428,29 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
             </span>
           </button>
 
-          {/* User Profile / Login */}
+          {/* Desktop User Profile / Login */}
           {isLoggedIn ? (
-            <div style={{ position: 'relative' }}>
+            <div className="desktop-only" style={{ position: 'relative' }}>
               <button
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.06)',
+                  padding: '7px 12px',
+                  background: 'var(--bg-surface-subtle)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-md)',
                   color: 'var(--text-primary)',
                   fontSize: '13px',
                   fontWeight: '600',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s'
+                  cursor: 'pointer'
                 }}
               >
                 <div
                   style={{
-                    width: '24px',
-                    height: '24px',
+                    width: '22px',
+                    height: '22px',
                     borderRadius: '50%',
                     background: 'var(--wood-warm)',
                     color: '#0C0D0F',
@@ -467,8 +510,6 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                       cursor: 'pointer',
                       textAlign: 'left'
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.06)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <Package size={15} color="var(--wood-warm)" />
                     {t('nav_my_orders')}
@@ -493,8 +534,6 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                       cursor: 'pointer',
                       textAlign: 'left'
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(248, 113, 113, 0.1)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <LogOut size={15} />
                     {t('nav_logout')}
@@ -505,19 +544,20 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
           ) : (
             <button
               onClick={() => openAuthModal('login')}
+              className="desktop-only"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '8px 14px',
-                background: 'rgba(255, 255, 255, 0.05)',
+                padding: '8px 12px',
+                background: 'var(--bg-surface-subtle)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: 'var(--radius-md)',
                 color: 'var(--text-primary)',
                 fontSize: '13px',
                 fontWeight: '600',
                 cursor: 'pointer',
-                transition: 'all 0.2s'
+                whiteSpace: 'nowrap'
               }}
             >
               <User size={15} />
@@ -525,30 +565,22 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
             </button>
           )}
 
-          {/* Discreet Admin Entry - NO PASSWORD HINTS AT ALL */}
+          {/* Desktop Admin Entry */}
           <button
             onClick={() => setActivePage('admin')}
             title={t('nav_admin')}
+            className="desktop-only"
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '38px',
-              height: '38px',
-              background: activePage === 'admin' ? 'rgba(200, 155, 109, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+              width: '36px',
+              height: '36px',
+              background: activePage === 'admin' ? 'rgba(200, 155, 109, 0.25)' : 'var(--bg-surface-subtle)',
               border: `1px solid ${activePage === 'admin' ? 'var(--wood-warm)' : 'var(--border-subtle)'}`,
               borderRadius: 'var(--radius-md)',
               color: activePage === 'admin' ? 'var(--wood-light)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'var(--border-accent)';
-              e.currentTarget.style.color = 'var(--wood-light)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = activePage === 'admin' ? 'var(--wood-warm)' : 'var(--border-subtle)';
-              e.currentTarget.style.color = activePage === 'admin' ? 'var(--wood-light)' : 'var(--text-muted)';
+              cursor: 'pointer'
             }}
           >
             <Shield size={16} />

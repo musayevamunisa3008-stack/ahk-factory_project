@@ -10,8 +10,7 @@ import {
   Eye,
   ShoppingBag,
   Ruler,
-  RotateCcw,
-  Sparkles
+  RotateCcw
 } from 'lucide-react';
 
 export const CatalogPage = ({
@@ -21,13 +20,13 @@ export const CatalogPage = ({
   onQuickView
 }) => {
   const { addToCart } = useCart();
-  const { t, tProduct, tCategory } = useLanguage();
-  const { formatPrice, currency } = useCurrency();
+  const { t, tProduct } = useLanguage();
+  const { formatPrice } = useCurrency();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('featured'); // 'featured' | 'price-asc' | 'price-desc'
+  const [sortBy, setSortBy] = useState('featured');
   const [onlyInStock, setOnlyInStock] = useState(false);
-  const [maxPrice, setMaxPrice] = useState(25000000); // 25M UZS
+  const [maxPrice, setMaxPrice] = useState(25000000);
 
   const categories = [
     { id: 'все', label: t('cat_all') },
@@ -38,16 +37,13 @@ export const CatalogPage = ({
     { id: 'двери', label: t('cat_doors') }
   ];
 
-  // Filtered & Sorted products
   const filteredProducts = useMemo(() => {
     return products
       .filter((rawP) => {
         const p = tProduct(rawP);
-        // Category
         if (selectedCategory !== 'все' && rawP.category.toLowerCase() !== selectedCategory.toLowerCase()) {
           return false;
         }
-        // Search across raw and localized fields
         if (searchQuery) {
           const q = searchQuery.toLowerCase();
           const matches =
@@ -58,9 +54,7 @@ export const CatalogPage = ({
             (rawP.dimensions && rawP.dimensions.toLowerCase().includes(q));
           if (!matches) return false;
         }
-        // Max Price (in UZS base)
         if (rawP.price > maxPrice) return false;
-        // In stock
         if (onlyInStock && !rawP.in_stock) return false;
         return true;
       })
@@ -80,19 +74,27 @@ export const CatalogPage = ({
   };
 
   return (
-    <div style={{ padding: '40px 0 80px 0' }}>
+    <div style={{ padding: '24px 0 60px 0' }}>
       <div className="container">
-        {/* Page Title & Breadcrumb */}
-        <div style={{ marginBottom: '32px' }}>
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>
+        <div style={{ marginBottom: '20px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>
             {t('nav_home')} / {t('nav_catalog')}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-            <h1 className="serif-title" style={{ fontSize: 'clamp(28px, 4vw, 42px)', color: '#F8F6F2' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}
+          >
+            <h1 className="serif-title" style={{ fontSize: 'clamp(24px, 4vw, 40px)', color: 'var(--text-heading)' }}>
               {t('catalog_title')}
             </h1>
-            <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-              {t('catalog_found')} <strong style={{ color: 'var(--wood-light)' }}>{filteredProducts.length}</strong> {t('catalog_items')}
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              {t('catalog_found')} <strong style={{ color: 'var(--wood-light)' }}>{filteredProducts.length}</strong>{' '}
+              {t('catalog_items')}
             </span>
           </div>
         </div>
@@ -102,17 +104,19 @@ export const CatalogPage = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
+            gap: '8px',
             overflowX: 'auto',
-            paddingBottom: '12px',
-            marginBottom: '32px',
-            borderBottom: '1px solid var(--border-subtle)'
+            paddingBottom: '10px',
+            marginBottom: '20px',
+            borderBottom: '1px solid var(--border-subtle)',
+            WebkitOverflowScrolling: 'touch'
           }}
         >
           {categories.map((cat) => {
-            const count = cat.id === 'все'
-              ? products.length
-              : products.filter(p => p.category.toLowerCase() === cat.id).length;
+            const count =
+              cat.id === 'все'
+                ? products.length
+                : products.filter((p) => p.category.toLowerCase() === cat.id).length;
             const isSelected = selectedCategory === cat.id;
 
             return (
@@ -122,26 +126,26 @@ export const CatalogPage = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '8px',
-                  padding: '10px 22px',
+                  gap: '6px',
+                  padding: '8px 14px',
                   borderRadius: 'var(--radius-full)',
-                  background: isSelected ? 'var(--wood-warm)' : 'rgba(255, 255, 255, 0.04)',
+                  background: isSelected ? 'var(--wood-warm)' : 'var(--bg-surface-subtle)',
                   color: isSelected ? '#0C0D0F' : 'var(--text-primary)',
                   fontWeight: isSelected ? '700' : '500',
-                  fontSize: '14px',
+                  fontSize: '13px',
                   border: `1px solid ${isSelected ? 'var(--wood-warm)' : 'var(--border-subtle)'}`,
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  whiteSpace: 'nowrap'
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
                 }}
               >
                 <span>{cat.label}</span>
                 <span
                   style={{
                     fontSize: '11px',
-                    padding: '2px 7px',
+                    padding: '1px 6px',
                     borderRadius: 'var(--radius-full)',
-                    background: isSelected ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.08)',
+                    background: isSelected ? 'rgba(0,0,0,0.18)' : 'var(--bg-surface-hover)',
                     color: isSelected ? '#0C0D0F' : 'var(--text-muted)'
                   }}
                 >
@@ -156,21 +160,20 @@ export const CatalogPage = ({
         <div
           className="glass-card"
           style={{
-            padding: '20px 24px',
-            marginBottom: '40px',
+            padding: '14px 16px',
+            marginBottom: '24px',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '20px'
+            gap: '12px'
           }}
         >
-          {/* Search box */}
-          <div style={{ position: 'relative', flex: '1 1 280px', minWidth: '240px' }}>
+          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0, width: '100%' }}>
             <Search
-              size={18}
+              size={16}
               color="var(--text-muted)"
-              style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }}
+              style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }}
             />
             <input
               type="text"
@@ -178,13 +181,12 @@ export const CatalogPage = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="input-field"
-              style={{ paddingLeft: '44px' }}
+              style={{ paddingLeft: '38px', paddingTop: '10px', paddingBottom: '10px', fontSize: '14px' }}
             />
           </div>
 
-          {/* Price Range Slider */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 240px' }}>
-            <span style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 200px', minWidth: 0, width: '100%' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
               {t('filter_price_up_to')} {formatPrice(maxPrice)}
             </span>
             <input
@@ -194,25 +196,21 @@ export const CatalogPage = ({
               step="500000"
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
-              style={{
-                flex: 1,
-                accentColor: 'var(--wood-warm)',
-                cursor: 'pointer'
-              }}
+              style={{ flex: 1, minWidth: 0, accentColor: 'var(--wood-warm)', cursor: 'pointer' }}
             />
           </div>
 
-          {/* Sort dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <SlidersHorizontal size={16} color="var(--wood-warm)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: 'auto', maxWidth: '100%' }}>
+            <SlidersHorizontal size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className="input-field"
               style={{
-                padding: '10px 16px',
+                padding: '9px 12px',
                 width: 'auto',
-                fontSize: '14px',
+                maxWidth: '100%',
+                fontSize: '13px',
                 cursor: 'pointer'
               }}
             >
@@ -230,13 +228,14 @@ export const CatalogPage = ({
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-md)',
                   color: 'var(--text-muted)',
-                  padding: '10px',
+                  padding: '9px',
                   display: 'flex',
                   alignItems: 'center',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
               >
-                <RotateCcw size={16} />
+                <RotateCcw size={15} />
               </button>
             )}
           </div>
@@ -247,17 +246,17 @@ export const CatalogPage = ({
           <div
             className="glass-card"
             style={{
-              padding: '60px 20px',
+              padding: '48px 18px',
               textAlign: 'center',
               maxWidth: '520px',
-              margin: '40px auto'
+              margin: '28px auto'
             }}
           >
-            <Filter size={48} color="var(--text-muted)" style={{ marginBottom: '16px', opacity: 0.5 }} />
-            <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px' }}>
+            <Filter size={42} color="var(--text-muted)" style={{ marginBottom: '12px', opacity: 0.5 }} />
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '8px' }}>
               {t('filter_empty_title')}
             </h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
               {t('filter_empty_desc')}
             </p>
             <button onClick={resetFilters} className="btn-secondary">
@@ -269,154 +268,168 @@ export const CatalogPage = ({
             {filteredProducts.map((rawP) => {
               const p = tProduct(rawP);
               return (
-              <div
-                key={rawP.id}
-                className="glass-card"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  position: 'relative'
-                }}
-              >
-                {/* Photo container */}
-                <div style={{ position: 'relative', height: '260px', overflow: 'hidden', background: '#090A0D' }}>
-                  <img
-                    src={resolveAssetUrl(p.image_url)}
-                    alt={p.title}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
-                    }}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      transition: 'transform 0.5s ease'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.06)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-                  />
+                <div key={rawP.id} className="glass-card product-card">
+                  <div className="product-card-img-wrap">
+                    <img
+                      src={resolveAssetUrl(p.image_url)}
+                      alt={p.title}
+                      onClick={() => onQuickView(rawP)}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
+                      }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        cursor: 'pointer',
+                        transition: 'transform 0.4s ease'
+                      }}
+                    />
 
-                  {/* Badges */}
-                  <div style={{ position: 'absolute', top: '14px', left: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {p.badge && <span className="badge-pill badge-gold">{p.badge}</span>}
-                    {p.in_stock ? (
-                      <span className="badge-pill badge-green">{t('in_stock')}</span>
-                    ) : (
-                      <span className="badge-pill" style={{ background: '#3F1515', color: '#FCA5A5', border: '1px solid rgba(239, 68, 68, 0.4)' }}>
-                        {t('out_of_stock')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Quick View Button */}
-                  <button
-                    onClick={() => onQuickView(p)}
-                    style={{
-                      position: 'absolute',
-                      bottom: '12px',
-                      right: '12px',
-                      background: 'rgba(12, 13, 15, 0.85)',
-                      backdropFilter: 'blur(8px)',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      borderRadius: '8px',
-                      padding: '8px 14px',
-                      color: '#F8F6F2',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Eye size={14} />
-                    <span>{t('quick_view')}</span>
-                  </button>
-                </div>
-
-                {/* Content */}
-                <div style={{ padding: '22px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                  <div>
-                    {/* Category & Dimensions */}
                     <div
                       style={{
+                        position: 'absolute',
+                        top: '8px',
+                        left: '8px',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '12px',
-                        color: 'var(--text-muted)',
-                        marginBottom: '8px'
+                        flexDirection: 'column',
+                        gap: '4px',
+                        maxWidth: 'calc(100% - 16px)'
                       }}
                     >
-                      <span style={{ textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--wood-light)', fontWeight: '600' }}>
-                        {p.category}
-                      </span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Ruler size={13} />
-                        {p.dimensions}
-                      </span>
-                    </div>
-
-                    <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px', lineHeight: '1.3' }}>
-                      {p.title}
-                    </h3>
-
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '14px' }}>
-                      {p.material}
-                    </p>
-
-                  </div>
-
-                  {/* Price and Cart Action */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                      paddingTop: '16px'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--wood-light)' }}>
-                        {formatPrice(p.price)}
-                      </div>
-                      {p.old_price && (
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'line-through' }}>
-                          {formatPrice(p.old_price)}
-                        </div>
+                      {p.badge && (
+                        <span className="badge-pill badge-gold" style={{ fontSize: '10px', padding: '2px 7px' }}>
+                          {p.badge}
+                        </span>
+                      )}
+                      {p.in_stock ? (
+                        <span className="badge-pill badge-green" style={{ fontSize: '10px', padding: '2px 7px' }}>
+                          {t('in_stock')}
+                        </span>
+                      ) : (
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 7px',
+                            background: '#3F1515',
+                            color: '#FCA5A5',
+                            border: '1px solid rgba(239, 68, 68, 0.4)'
+                          }}
+                        >
+                          {t('out_of_stock')}
+                        </span>
                       )}
                     </div>
 
                     <button
-                      onClick={() => p.in_stock && addToCart(p, 1)}
-                      className="btn-primary"
-                      disabled={!p.in_stock}
-                      title={!p.in_stock ? t('out_of_stock') : t('add_to_cart')}
-                      style={
-                        !p.in_stock
-                          ? {
-                              padding: '11px 18px',
-                              fontSize: '13px',
-                              background: 'rgba(255, 255, 255, 0.05)',
-                              color: 'var(--text-muted)',
-                              border: '1px solid var(--border-subtle)',
-                              cursor: 'not-allowed',
-                              opacity: 0.6
-                            }
-                          : { padding: '11px 18px', fontSize: '13px' }
-                      }
+                      onClick={() => onQuickView(rawP)}
+                      aria-label={t('quick_view')}
+                      style={{
+                        position: 'absolute',
+                        bottom: '8px',
+                        right: '8px',
+                        background: 'rgba(12, 13, 15, 0.85)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                        borderRadius: '8px',
+                        padding: '6px 9px',
+                        color: '#F8F6F2',
+                        fontSize: '11px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        cursor: 'pointer'
+                      }}
                     >
-                      <ShoppingBag size={16} />
-                      <span>{p.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                      <Eye size={13} />
+                      <span className="desktop-only">{t('quick_view')}</span>
                     </button>
                   </div>
+
+                  <div className="product-card-body">
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '6px',
+                          fontSize: '11px',
+                          color: 'var(--text-muted)',
+                          marginBottom: '5px'
+                        }}
+                      >
+                        <span
+                          style={{
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.06em',
+                            color: 'var(--wood-light)',
+                            fontWeight: '600',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {p.category}
+                        </span>
+                        <span
+                          className="desktop-only"
+                          style={{ display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}
+                        >
+                          <Ruler size={12} />
+                          {p.dimensions}
+                        </span>
+                      </div>
+
+                      <h3 className="product-card-title">{p.title}</h3>
+                      <p className="product-card-material">{p.material}</p>
+                    </div>
+
+                    <div className="product-card-footer">
+                      <div style={{ minWidth: 0 }}>
+                        <div className="product-card-price">{formatPrice(p.price)}</div>
+                        {p.old_price && (
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              color: 'var(--text-muted)',
+                              textDecoration: 'line-through'
+                            }}
+                          >
+                            {formatPrice(p.old_price)}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => rawP.in_stock && addToCart(rawP, 1)}
+                        className="btn-primary product-card-btn"
+                        disabled={!rawP.in_stock}
+                        title={!rawP.in_stock ? t('out_of_stock') : t('add_to_cart')}
+                        style={
+                          !rawP.in_stock
+                            ? {
+                                background: 'var(--bg-surface-subtle)',
+                                color: 'var(--text-muted)',
+                                border: '1px solid var(--border-subtle)',
+                                cursor: 'not-allowed',
+                                opacity: 0.65,
+                                boxShadow: 'none'
+                              }
+                            : undefined
+                        }
+                      >
+                        <ShoppingBag size={14} />
+                        <span>{rawP.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
           </div>
         )}
       </div>

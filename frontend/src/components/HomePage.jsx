@@ -10,13 +10,12 @@ import {
   Hammer,
   TreeDeciduous,
   Eye,
-  ShoppingBag,
-  Star
+  ShoppingBag
 } from 'lucide-react';
 
 export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, products = [] }) => {
   const { addToCart } = useCart();
-  const { t, tProduct, tCategory } = useLanguage();
+  const { t, tProduct } = useLanguage();
   const { formatPrice } = useCurrency();
 
   const handleCategoryClick = (cat) => {
@@ -25,86 +24,60 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const featuredProducts = products.filter(p => p.is_featured).slice(0, 4);
+  const featuredProducts = products.filter((p) => p.is_featured).slice(0, 4);
+
+  const categoryCards = [
+    { id: 'столы', title: t('cat_tables'), image: '/images/table-walnut.jpg' },
+    { id: 'шкафы', title: t('cat_wardrobes'), image: '/images/wardrobe-oak.jpg' },
+    { id: 'стулья', title: t('cat_chairs'), image: '/images/chair-boucle.jpg' },
+    { id: 'двери', title: t('cat_doors'), image: '/images/door-oak.jpg' }
+  ];
 
   return (
     <div style={{ overflow: 'hidden' }}>
-      {/* ======================================================== */}
       {/* 1. HERO SECTION */}
-      {/* ======================================================== */}
       <section
+        className="hero-section"
         style={{
-          position: 'relative',
-          minHeight: '88vh',
-          display: 'flex',
-          alignItems: 'center',
-          backgroundImage: `linear-gradient(to right, rgba(12, 13, 15, 0.95) 25%, rgba(12, 13, 15, 0.6) 60%, rgba(12, 13, 15, 0.85) 100%), url("${resolveAssetUrl('/images/hero.jpg')}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          borderBottom: '1px solid var(--border-subtle)'
+          backgroundImage: `linear-gradient(to right, rgba(12, 13, 15, 0.94) 20%, rgba(12, 13, 15, 0.65) 65%, rgba(12, 13, 15, 0.88) 100%), url("${resolveAssetUrl('/images/hero.jpg')}")`
         }}
       >
-        <div className="container" style={{ position: 'relative', zIndex: 10, padding: '80px 24px' }}>
-          <div style={{ maxWidth: '780px' }} className="animate-fade-in">
-            {/* Tag badge */}
+        <div className="container hero-inner">
+          <div style={{ maxWidth: '760px' }} className="animate-fade-in">
             <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px',
-                padding: '6px 16px',
+                gap: '6px',
+                padding: '5px 12px',
                 borderRadius: 'var(--radius-full)',
-                backgroundColor: 'rgba(200, 155, 109, 0.15)',
-                border: '1px solid rgba(200, 155, 109, 0.3)',
-                color: 'var(--wood-light)',
-                fontSize: '13px',
+                backgroundColor: 'rgba(200, 155, 109, 0.16)',
+                border: '1px solid rgba(200, 155, 109, 0.32)',
+                color: '#e0b68a',
+                fontSize: '12px',
                 fontWeight: '600',
-                marginBottom: '24px'
+                marginBottom: '14px',
+                maxWidth: '100%'
               }}
             >
-              <Sparkles size={16} />
-              <span>{t('hero_badge')}</span>
+              <Sparkles size={14} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('hero_badge')}</span>
             </div>
 
-            {/* Main Title */}
-            <h1
-              className="serif-title"
-              style={{
-                fontSize: 'clamp(38px, 6vw, 68px)',
-                lineHeight: '1.08',
-                color: '#F8F6F2',
-                marginBottom: '24px',
-                fontWeight: '500'
-              }}
-            >
-              {t('hero_title')}
-            </h1>
+            <h1 className="serif-title hero-title">{t('hero_title')}</h1>
 
-            {/* Subtitle */}
-            <p
-              style={{
-                fontSize: 'clamp(16px, 2vw, 19px)',
-                lineHeight: '1.6',
-                color: 'var(--text-secondary)',
-                marginBottom: '38px',
-                maxWidth: '640px'
-              }}
-            >
-              {t('hero_subtitle')}
-            </p>
+            <p className="hero-subtitle">{t('hero_subtitle')}</p>
 
-            {/* CTA Buttons */}
-            <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="hero-actions">
               <button
                 onClick={() => {
                   setSelectedCategory('все');
                   setActivePage('catalog');
                 }}
-                className="btn-primary"
-                style={{ padding: '16px 36px', fontSize: '16px' }}
+                className="btn-primary hero-btn"
               >
                 <span>{t('hero_btn_catalog')}</span>
-                <ArrowRight size={20} />
+                <ArrowRight size={18} />
               </button>
 
               <button
@@ -112,8 +85,12 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                   const el = document.getElementById('workshop-section');
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="btn-secondary"
-                style={{ padding: '16px 32px', fontSize: '16px' }}
+                className="btn-secondary hero-btn"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#f8f6f2',
+                  borderColor: 'rgba(255, 255, 255, 0.18)'
+                }}
               >
                 <span>{t('hero_btn_about')}</span>
               </button>
@@ -121,272 +98,131 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
           </div>
         </div>
 
-        {/* Ambient bottom gradient */}
         <div
           style={{
             position: 'absolute',
             bottom: 0,
             left: 0,
             right: 0,
-            height: '100px',
+            height: '64px',
             background: 'linear-gradient(to top, var(--bg-primary), transparent)',
             pointerEvents: 'none'
           }}
         />
       </section>
 
-      {/* ======================================================== */}
-      {/* 2. STATS STRIP */}
-      {/* ======================================================== */}
-      <section
-        style={{
-          borderBottom: '1px solid var(--border-subtle)',
-          backgroundColor: 'rgba(19, 21, 24, 0.7)',
-          backdropFilter: 'blur(10px)',
-          padding: '36px 0'
-        }}
-      >
+      {/* 2. STATS STRIP (2x2 on mobile) */}
+      <section className="stats-strip">
         <div className="container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '24px',
-              textAlign: 'center'
-            }}
-          >
+          <div className="stats-grid">
             <div>
-              <div style={{ fontSize: '38px', fontWeight: '800', color: 'var(--wood-light)', fontFamily: 'var(--font-heading)' }}>
-                {t('stat_1_val')}
-              </div>
-              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                {t('stat_1_lbl')}
-              </div>
+              <div className="stat-val">{t('stat_1_val')}</div>
+              <div className="stat-lbl">{t('stat_1_lbl')}</div>
             </div>
-
             <div>
-              <div style={{ fontSize: '38px', fontWeight: '800', color: 'var(--wood-light)', fontFamily: 'var(--font-heading)' }}>
-                {t('stat_2_val')}
-              </div>
-              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                {t('stat_2_lbl')}
-              </div>
+              <div className="stat-val">{t('stat_2_val')}</div>
+              <div className="stat-lbl">{t('stat_2_lbl')}</div>
             </div>
-
             <div>
-              <div style={{ fontSize: '38px', fontWeight: '800', color: 'var(--wood-light)', fontFamily: 'var(--font-heading)' }}>
-                {t('stat_3_val')}
-              </div>
-              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                {t('stat_3_lbl')}
-              </div>
+              <div className="stat-val">{t('stat_3_val')}</div>
+              <div className="stat-lbl">{t('stat_3_lbl')}</div>
             </div>
-
             <div>
-              <div style={{ fontSize: '38px', fontWeight: '800', color: 'var(--wood-light)', fontFamily: 'var(--font-heading)' }}>
-                {t('stat_4_val')}
-              </div>
-              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                {t('stat_4_lbl')}
-              </div>
+              <div className="stat-val">{t('stat_4_val')}</div>
+              <div className="stat-lbl">{t('stat_4_lbl')}</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* 3. CORE CATEGORIES GATEWAY */}
-      {/* ======================================================== */}
-      <section style={{ padding: '90px 0 60px 0' }}>
+      {/* 3. CORE CATEGORIES GATEWAY (2 columns on mobile) */}
+      <section className="section-pad">
         <div className="container">
-          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 50px auto' }}>
-            <span style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--wood-warm)' }}>
+          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 28px auto' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: '700',
+                letterSpacing: '0.14em',
+                textTransform: 'uppercase',
+                color: 'var(--wood-warm)'
+              }}
+            >
               {t('cat_title')}
             </span>
             <h2
               className="serif-title"
-              style={{ fontSize: 'clamp(28px, 4vw, 42px)', color: '#F8F6F2', marginTop: '10px' }}
+              style={{ fontSize: 'clamp(24px, 4vw, 40px)', color: 'var(--text-heading)', marginTop: '6px' }}
             >
               {t('cat_title')}
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '15px', marginTop: '12px' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '8px' }}>
               {t('cat_subtitle')}
             </p>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: '24px'
-            }}
-          >
-            {/* 1. Столы */}
-            <div
-              onClick={() => handleCategoryClick('столы')}
-              className="glass-card"
-              style={{
-                overflow: 'hidden',
-                cursor: 'pointer',
-                position: 'relative',
-                height: '380px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                padding: '28px',
-                backgroundImage: `linear-gradient(to top, rgba(12, 13, 15, 0.95) 10%, rgba(12, 13, 15, 0.2) 65%), url("${resolveAssetUrl('/images/table-walnut.jpg')}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                transition: 'all 0.4s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-6px)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
-              <div style={{ position: 'relative', zIndex: 2 }}>
-                <span className="badge-pill badge-gold" style={{ marginBottom: '10px' }}>
-                  2 модели
-                </span>
-                <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#F8F6F2', marginBottom: '6px' }}>
-                  {t('cat_tables')}
-                </h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wood-light)', fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>
-                  <span>{t('cat_view_btn')} {t('cat_tables')}</span>
-                  <ArrowRight size={16} />
+          <div className="grid-categories">
+            {categoryCards.map((cat) => (
+              <div
+                key={cat.id}
+                onClick={() => handleCategoryClick(cat.id)}
+                className="glass-card category-card"
+                style={{
+                  backgroundImage: `linear-gradient(to top, rgba(12, 13, 15, 0.94) 10%, rgba(12, 13, 15, 0.25) 68%), url("${resolveAssetUrl(cat.image)}")`
+                }}
+              >
+                <div style={{ position: 'relative', zIndex: 2, minWidth: 0 }}>
+                  <span
+                    className="badge-pill badge-gold"
+                    style={{ marginBottom: '6px', fontSize: '10px', padding: '3px 8px', color: '#e0b68a' }}
+                  >
+                    2 {t('home_models_count')}
+                  </span>
+                  <h3
+                    style={{
+                      fontSize: 'clamp(16px, 2.5vw, 24px)',
+                      fontWeight: '700',
+                      color: '#F8F6F2',
+                      marginBottom: '4px',
+                      lineHeight: 1.2
+                    }}
+                  >
+                    {cat.title}
+                  </h3>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      color: '#e0b68a',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      marginTop: '6px'
+                    }}
+                  >
+                    <span>{t('cat_view_btn')}</span>
+                    <ArrowRight size={14} />
+                  </div>
                 </div>
               </div>
-            </div>
-
-            {/* 2. Шкафы */}
-            <div
-              onClick={() => handleCategoryClick('шкафы')}
-              className="glass-card"
-              style={{
-                overflow: 'hidden',
-                cursor: 'pointer',
-                position: 'relative',
-                height: '380px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                padding: '28px',
-                backgroundImage: `linear-gradient(to top, rgba(12, 13, 15, 0.95) 10%, rgba(12, 13, 15, 0.2) 65%), url("${resolveAssetUrl('/images/wardrobe-oak.jpg')}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                transition: 'all 0.4s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-6px)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
-              <div style={{ position: 'relative', zIndex: 2 }}>
-                <span className="badge-pill badge-gold" style={{ marginBottom: '10px' }}>
-                  2 модели
-                </span>
-                <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#F8F6F2', marginBottom: '6px' }}>
-                  {t('cat_wardrobes')}
-                </h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wood-light)', fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>
-                  <span>{t('cat_view_btn')} {t('cat_wardrobes')}</span>
-                  <ArrowRight size={16} />
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Стулья */}
-            <div
-              onClick={() => handleCategoryClick('стулья')}
-              className="glass-card"
-              style={{
-                overflow: 'hidden',
-                cursor: 'pointer',
-                position: 'relative',
-                height: '380px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                padding: '28px',
-                backgroundImage: `linear-gradient(to top, rgba(12, 13, 15, 0.95) 10%, rgba(12, 13, 15, 0.2) 65%), url("${resolveAssetUrl('/images/chair-boucle.jpg')}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                transition: 'all 0.4s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-6px)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
-              <div style={{ position: 'relative', zIndex: 2 }}>
-                <span className="badge-pill badge-gold" style={{ marginBottom: '10px' }}>
-                  2 модели
-                </span>
-                <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#F8F6F2', marginBottom: '6px' }}>
-                  {t('cat_chairs')}
-                </h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wood-light)', fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>
-                  <span>{t('cat_view_btn')} {t('cat_chairs')}</span>
-                  <ArrowRight size={16} />
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Двери */}
-            <div
-              onClick={() => handleCategoryClick('двери')}
-              className="glass-card"
-              style={{
-                overflow: 'hidden',
-                cursor: 'pointer',
-                position: 'relative',
-                height: '380px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                padding: '28px',
-                backgroundImage: `linear-gradient(to top, rgba(12, 13, 15, 0.95) 10%, rgba(12, 13, 15, 0.2) 65%), url("${resolveAssetUrl('/images/door-oak.jpg')}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                transition: 'all 0.4s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-6px)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
-              <div style={{ position: 'relative', zIndex: 2 }}>
-                <span className="badge-pill badge-gold" style={{ marginBottom: '10px' }}>
-                  2 {t('home_models_count')}
-                </span>
-                <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#F8F6F2', marginBottom: '6px' }}>
-                  {t('cat_doors')}
-                </h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wood-light)', fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>
-                  <span>{t('cat_view_btn')} {t('cat_doors')}</span>
-                  <ArrowRight size={16} />
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ======================================================== */}
       {/* 4. WORKSHOP & CRAFTSMANSHIP PRESENTATION */}
-      {/* ======================================================== */}
       <section
         id="workshop-section"
+        className="section-pad"
         style={{
-          padding: '100px 0',
-          backgroundColor: 'rgba(18, 20, 23, 0.6)',
+          backgroundColor: 'var(--bg-workshop)',
           borderTop: '1px solid var(--border-subtle)',
           borderBottom: '1px solid var(--border-subtle)'
         }}
       >
         <div className="container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-              gap: '60px',
-              alignItems: 'center'
-            }}
-          >
-            {/* Visual with floating badge */}
-            <div style={{ position: 'relative' }}>
+          <div className="workshop-grid">
+            <div style={{ position: 'relative', minWidth: 0 }}>
               <div
                 style={{
                   borderRadius: 'var(--radius-lg)',
@@ -402,29 +238,28 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
                   }}
-                  style={{ width: '100%', height: '480px', objectFit: 'cover', display: 'block' }}
+                  className="workshop-img"
                 />
               </div>
 
-              {/* Floating Badge */}
               <div
-                className="animate-float"
+                className="desktop-only animate-float"
                 style={{
                   position: 'absolute',
-                  bottom: '-25px',
-                  right: '25px',
-                  background: 'rgba(20, 22, 26, 0.95)',
+                  bottom: '-22px',
+                  right: '22px',
+                  background: 'var(--bg-card)',
                   backdropFilter: 'blur(16px)',
                   border: '1px solid var(--border-accent)',
                   borderRadius: 'var(--radius-md)',
-                  padding: '18px 24px',
+                  padding: '16px 20px',
                   boxShadow: 'var(--shadow-glow)',
-                  maxWidth: '260px'
+                  maxWidth: '250px'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                  <Hammer size={18} color="var(--wood-light)" />
-                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#F8F6F2' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                  <Hammer size={17} color="var(--wood-light)" />
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-heading)' }}>
                     {t('home_craft_badge')}
                   </span>
                 </div>
@@ -434,27 +269,47 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
               </div>
             </div>
 
-            {/* Story & Philosophy */}
-            <div>
-              <span style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--wood-warm)' }}>
+            <div style={{ minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: 'var(--wood-warm)'
+                }}
+              >
                 {t('nav_about')}
               </span>
               <h2
                 className="serif-title"
-                style={{ fontSize: 'clamp(30px, 4vw, 44px)', color: '#F8F6F2', marginTop: '12px', marginBottom: '22px' }}
+                style={{
+                  fontSize: 'clamp(24px, 4vw, 42px)',
+                  color: 'var(--text-heading)',
+                  marginTop: '8px',
+                  marginBottom: '14px',
+                  lineHeight: 1.2
+                }}
               >
                 {t('home_philosophy_title')}
               </h2>
-              <p style={{ fontSize: '15px', lineHeight: '1.7', color: 'var(--text-secondary)', marginBottom: '32px' }}>
+              <p
+                style={{
+                  fontSize: '14px',
+                  lineHeight: '1.6',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '22px'
+                }}
+              >
                 {t('home_philosophy_desc')}
               </p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                   <div
                     style={{
-                      width: '40px',
-                      height: '40px',
+                      width: '36px',
+                      height: '36px',
                       borderRadius: '10px',
                       background: 'rgba(200, 155, 109, 0.15)',
                       display: 'flex',
@@ -463,23 +318,23 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                       flexShrink: 0
                     }}
                   >
-                    <TreeDeciduous size={20} color="var(--wood-light)" />
+                    <TreeDeciduous size={18} color="var(--wood-light)" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '2px' }}>
                       {t('home_feat1_title')}
                     </h4>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
                       {t('home_feat1_desc')}
                     </p>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                   <div
                     style={{
-                      width: '40px',
-                      height: '40px',
+                      width: '36px',
+                      height: '36px',
                       borderRadius: '10px',
                       background: 'rgba(200, 155, 109, 0.15)',
                       display: 'flex',
@@ -488,23 +343,23 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                       flexShrink: 0
                     }}
                   >
-                    <Sparkles size={20} color="var(--wood-light)" />
+                    <Sparkles size={18} color="var(--wood-light)" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '2px' }}>
                       {t('home_feat2_title')}
                     </h4>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
                       {t('home_feat2_desc')}
                     </p>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                   <div
                     style={{
-                      width: '40px',
-                      height: '40px',
+                      width: '36px',
+                      height: '36px',
                       borderRadius: '10px',
                       background: 'rgba(200, 155, 109, 0.15)',
                       display: 'flex',
@@ -513,13 +368,13 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                       flexShrink: 0
                     }}
                   >
-                    <ShieldCheck size={20} color="var(--wood-light)" />
+                    <ShieldCheck size={18} color="var(--wood-light)" />
                   </div>
                   <div>
-                    <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '2px' }}>
                       {t('home_feat3_title')}
                     </h4>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
                       {t('home_feat3_desc')}
                     </p>
                   </div>
@@ -530,28 +385,34 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* 5. FEATURED SIGNATURE PRODUCTS */}
-      {/* ======================================================== */}
-      <section style={{ padding: '90px 0' }}>
+      {/* 5. FEATURED SIGNATURE PRODUCTS (2 columns on mobile) */}
+      <section className="section-pad">
         <div className="container">
           <div
             style={{
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'space-between',
-              marginBottom: '40px',
+              marginBottom: '24px',
               flexWrap: 'wrap',
-              gap: '16px'
+              gap: '12px'
             }}
           >
             <div>
-              <span style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--wood-warm)' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: 'var(--wood-warm)'
+                }}
+              >
                 {t('cat_title')}
               </span>
               <h2
                 className="serif-title"
-                style={{ fontSize: 'clamp(28px, 4vw, 38px)', color: '#F8F6F2', marginTop: '8px' }}
+                style={{ fontSize: 'clamp(24px, 4vw, 38px)', color: 'var(--text-heading)', marginTop: '6px' }}
               >
                 {t('home_featured_hits')}
               </h2>
@@ -563,10 +424,10 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                 setActivePage('catalog');
               }}
               className="btn-secondary"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              style={{ padding: '10px 16px', fontSize: '13px' }}
             >
               <span>{t('hero_btn_catalog')}</span>
-              <ArrowRight size={16} />
+              <ArrowRight size={15} />
             </button>
           </div>
 
@@ -574,126 +435,134 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
             {featuredProducts.map((rawP) => {
               const p = tProduct(rawP);
               return (
-              <div
-                key={rawP.id}
-                className="glass-card"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  position: 'relative'
-                }}
-              >
-                {/* Photo container */}
-                <div style={{ position: 'relative', height: '240px', overflow: 'hidden', background: '#090A0D' }}>
-                  <img
-                    src={resolveAssetUrl(p.image_url)}
-                    alt={p.title}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
-                    }}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      transition: 'transform 0.5s ease'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.05)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-                  />
+                <div key={rawP.id} className="glass-card product-card">
+                  <div className="product-card-img-wrap">
+                    <img
+                      src={resolveAssetUrl(p.image_url)}
+                      alt={p.title}
+                      onClick={() => onQuickView(rawP)}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
+                      }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        cursor: 'pointer',
+                        transition: 'transform 0.4s ease'
+                      }}
+                    />
 
-                  <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {p.badge && (
-                      <span className="badge-pill badge-gold">{p.badge}</span>
-                    )}
-                    {!p.in_stock && (
-                      <span className="badge-pill" style={{ background: '#3F1515', color: '#FCA5A5', border: '1px solid rgba(239, 68, 68, 0.4)' }}>
-                        {t('out_of_stock')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Quick View Button */}
-                  <button
-                    onClick={() => onQuickView(rawP)}
-                    style={{
-                      position: 'absolute',
-                      bottom: '12px',
-                      right: '12px',
-                      background: 'rgba(12, 13, 15, 0.8)',
-                      backdropFilter: 'blur(8px)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      borderRadius: '8px',
-                      padding: '7px 12px',
-                      color: '#F8F6F2',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Eye size={14} />
-                    <span>{t('quick_view')}</span>
-                  </button>
-                </div>
-
-                {/* Content */}
-                <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                  <div>
-                    <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--wood-light)', marginBottom: '6px', fontWeight: '600' }}>
-                      {p.category} • {p.dimensions}
-                    </div>
-                    <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px' }}>
-                      {p.title}
-                    </h3>
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.4', marginBottom: '12px' }}>
-                      {p.material}
-                    </p>
-
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '14px' }}>
-                    <div>
-                      <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--wood-light)' }}>
-                        {formatPrice(p.price)}
-                      </div>
-                      {p.old_price && (
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'line-through' }}>
-                          {formatPrice(p.old_price)}
-                        </div>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '8px',
+                        left: '8px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                        maxWidth: 'calc(100% - 16px)'
+                      }}
+                    >
+                      {p.badge && (
+                        <span className="badge-pill badge-gold" style={{ fontSize: '10px', padding: '2px 7px' }}>
+                          {p.badge}
+                        </span>
+                      )}
+                      {!p.in_stock && (
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 7px',
+                            background: '#3F1515',
+                            color: '#FCA5A5',
+                            border: '1px solid rgba(239, 68, 68, 0.4)'
+                          }}
+                        >
+                          {t('out_of_stock')}
+                        </span>
                       )}
                     </div>
 
                     <button
-                      onClick={() => rawP.in_stock && addToCart(rawP, 1)}
-                      className="btn-primary"
-                      disabled={!rawP.in_stock}
-                      title={!rawP.in_stock ? t('out_of_stock') : t('add_to_cart')}
-                      style={
-                        !rawP.in_stock
-                          ? {
-                              padding: '10px 16px',
-                              fontSize: '13px',
-                              background: 'rgba(255, 255, 255, 0.05)',
-                              color: 'var(--text-muted)',
-                              border: '1px solid var(--border-subtle)',
-                              cursor: 'not-allowed',
-                              opacity: 0.6
-                            }
-                          : { padding: '10px 16px', fontSize: '13px' }
-                      }
+                      onClick={() => onQuickView(rawP)}
+                      aria-label={t('quick_view')}
+                      style={{
+                        position: 'absolute',
+                        bottom: '8px',
+                        right: '8px',
+                        background: 'rgba(12, 13, 15, 0.82)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                        borderRadius: '8px',
+                        padding: '6px 9px',
+                        color: '#F8F6F2',
+                        fontSize: '11px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        cursor: 'pointer'
+                      }}
                     >
-                      <ShoppingBag size={16} />
-                      <span>{rawP.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                      <Eye size={13} />
+                      <span className="desktop-only">{t('quick_view')}</span>
                     </button>
                   </div>
+
+                  <div className="product-card-body">
+                    <div style={{ minWidth: 0 }}>
+                      <div className="product-card-meta">
+                        {p.category} • {p.dimensions}
+                      </div>
+                      <h3 className="product-card-title">{p.title}</h3>
+                      <p className="product-card-material">{p.material}</p>
+                    </div>
+
+                    <div className="product-card-footer">
+                      <div style={{ minWidth: 0 }}>
+                        <div className="product-card-price">{formatPrice(p.price)}</div>
+                        {p.old_price && (
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              color: 'var(--text-muted)',
+                              textDecoration: 'line-through'
+                            }}
+                          >
+                            {formatPrice(p.old_price)}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => rawP.in_stock && addToCart(rawP, 1)}
+                        className="btn-primary product-card-btn"
+                        disabled={!rawP.in_stock}
+                        title={!rawP.in_stock ? t('out_of_stock') : t('add_to_cart')}
+                        style={
+                          !rawP.in_stock
+                            ? {
+                                background: 'var(--bg-surface-subtle)',
+                                color: 'var(--text-muted)',
+                                border: '1px solid var(--border-subtle)',
+                                cursor: 'not-allowed',
+                                opacity: 0.65,
+                                boxShadow: 'none'
+                              }
+                            : undefined
+                        }
+                      >
+                        <ShoppingBag size={14} />
+                        <span>{rawP.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
           </div>
         </div>
       </section>

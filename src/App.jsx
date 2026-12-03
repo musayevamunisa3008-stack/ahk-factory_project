@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { DeviceModeProvider, useDeviceMode } from './context/DeviceModeContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { Navbar } from './components/Navbar';
+import { BottomNav } from './components/BottomNav';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { CatalogPage } from './components/CatalogPage';
@@ -22,7 +24,7 @@ import { getStoredProducts } from './services/storageService';
 
 const mapProductImages = (items) => {
   if (!Array.isArray(items)) return [];
-  return items.map(p => ({
+  return items.map((p) => ({
     ...p,
     image_url: resolveAssetUrl(p.image_url)
   }));
@@ -30,14 +32,12 @@ const mapProductImages = (items) => {
 
 export function AppContent() {
   const { isMobile } = useDeviceMode();
-  const [activePage, setActivePage] = useState('home'); // 'home' | 'catalog' | 'cart' | 'admin'
+  const [activePage, setActivePage] = useState('home');
   const [selectedCategory, setSelectedCategory] = useState('все');
   const [products, setProducts] = useState(() => mapProductImages(INITIAL_PRODUCTS));
-  const [loadingProducts, setLoadingProducts] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [myOrdersOpen, setMyOrdersOpen] = useState(false);
 
-  // Fetch products
   const fetchProducts = async () => {
     try {
       const res = await fetch(getApiUrl('/api/products'));
@@ -48,11 +48,7 @@ export function AppContent() {
           return;
         }
       }
-    } catch (e) {
-      // Offline fallback
-    } finally {
-      setLoadingProducts(false);
-    }
+    } catch (e) {}
 
     const stored = getStoredProducts();
     setProducts(mapProductImages(stored.length > 0 ? stored : INITIAL_PRODUCTS));
@@ -65,7 +61,6 @@ export function AppContent() {
     return () => window.removeEventListener('ahk_products_updated', onProductsUpdated);
   }, []);
 
-  // Listen to browser URL changes for /admin direct navigation (supports GitHub Pages paths, search and hash)
   useEffect(() => {
     const path = window.location.pathname.toLowerCase();
     const hash = window.location.hash.toLowerCase();
@@ -76,87 +71,82 @@ export function AppContent() {
   }, []);
 
   return (
-    <div
-      className={isMobile ? 'device-wrapper-mobile' : ''}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: '100vh',
-        transition: 'all 0.3s ease'
-      }}
-    >
-      <Navbar
-        activePage={activePage}
-        setActivePage={setActivePage}
-        openMyOrders={() => setMyOrdersOpen(true)}
-      />
+    <>
+      <div className={`app-shell ${isMobile ? 'device-wrapper-mobile' : ''}`}>
+        <Navbar
+          activePage={activePage}
+          setActivePage={setActivePage}
+          openMyOrders={() => setMyOrdersOpen(true)}
+        />
 
-      <main style={{ flex: 1 }}>
-        {activePage === 'home' && (
-          <HomePage
-            setActivePage={setActivePage}
-            setSelectedCategory={setSelectedCategory}
-            onQuickView={(p) => setQuickViewProduct(p)}
-            products={products}
-          />
-        )}
+        <main style={{ flex: 1, minWidth: 0 }}>
+          {activePage === 'home' && (
+            <HomePage
+              setActivePage={setActivePage}
+              setSelectedCategory={setSelectedCategory}
+              onQuickView={(p) => setQuickViewProduct(p)}
+              products={products}
+            />
+          )}
 
-        {activePage === 'catalog' && (
-          <CatalogPage
-            products={products}
-            selectedCategory={selectedCategory}
-            setSelectedCategory={setSelectedCategory}
-            onQuickView={(p) => setQuickViewProduct(p)}
-          />
-        )}
+          {activePage === 'catalog' && (
+            <CatalogPage
+              products={products}
+              selectedCategory={selectedCategory}
+              setSelectedCategory={setSelectedCategory}
+              onQuickView={(p) => setQuickViewProduct(p)}
+            />
+          )}
 
-        {activePage === 'cart' && (
-          <CartCheckoutPage
-            setActivePage={setActivePage}
-            openMyOrders={() => setMyOrdersOpen(true)}
-          />
-        )}
+          {activePage === 'cart' && (
+            <CartCheckoutPage
+              setActivePage={setActivePage}
+              openMyOrders={() => setMyOrdersOpen(true)}
+            />
+          )}
 
-        {activePage === 'admin' && (
-          <AdminPage
-            setActivePage={setActivePage}
-            products={products}
-            refreshProducts={fetchProducts}
-          />
-        )}
-      </main>
+          {activePage === 'admin' && (
+            <AdminPage
+              setActivePage={setActivePage}
+              products={products}
+              refreshProducts={fetchProducts}
+            />
+          )}
+        </main>
 
-      <Footer setActivePage={setActivePage} />
+        <Footer setActivePage={setActivePage} />
 
-      {/* Global Modals & Controls */}
+        <BottomNav
+          activePage={activePage}
+          setActivePage={setActivePage}
+          openMyOrders={() => setMyOrdersOpen(true)}
+        />
+      </div>
+
       <DeviceSelectorModal />
       <DeviceModeFloatingSwitch />
       <AuthModal />
-      <MyOrdersModal
-        isOpen={myOrdersOpen}
-        onClose={() => setMyOrdersOpen(false)}
-      />
-      <QuickViewModal
-        product={quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-      />
+      <MyOrdersModal isOpen={myOrdersOpen} onClose={() => setMyOrdersOpen(false)} />
+      <QuickViewModal product={quickViewProduct} onClose={() => setQuickViewProduct(null)} />
       <Toast />
-    </div>
+    </>
   );
 }
 
 export default function App() {
   return (
     <DeviceModeProvider>
-      <LanguageProvider>
-        <CurrencyProvider>
-          <AuthProvider>
-            <CartProvider>
-              <AppContent />
-            </CartProvider>
-          </AuthProvider>
-        </CurrencyProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <CurrencyProvider>
+            <AuthProvider>
+              <CartProvider>
+                <AppContent />
+              </CartProvider>
+            </AuthProvider>
+          </CurrencyProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </DeviceModeProvider>
   );
 }

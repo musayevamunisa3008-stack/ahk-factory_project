@@ -140,11 +140,12 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
         {/* Header */}
         <div
           style={{
-            padding: '24px 28px',
+            padding: '18px 18px',
             borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between'
+            justifyContent: 'space-between',
+            gap: '8px'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -162,7 +163,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
               <Package size={20} color="var(--wood-light)" />
             </div>
             <div>
-              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#F8F6F2' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: '700', color: 'var(--text-heading)' }}>
                 {t('nav_my_orders')}
               </h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -206,7 +207,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
         </div>
 
         {/* Content list */}
-        <div style={{ padding: '24px 28px', overflowY: 'auto', flex: 1 }}>
+        <div style={{ padding: '18px', overflowY: 'auto', flex: 1 }}>
           {loading ? (
             <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
               Загрузка истории заказов...
@@ -214,7 +215,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
           ) : orders.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px 0' }}>
               <Package size={48} color="var(--text-muted)" style={{ marginBottom: '14px', opacity: 0.5 }} />
-              <div style={{ fontSize: '16px', fontWeight: '600', color: '#F8F6F2', marginBottom: '6px' }}>
+              <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-heading)', marginBottom: '6px' }}>
                 У вас пока нет оформленных заказов
               </div>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -244,7 +245,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
                     }}
                   >
                     <div>
-                      <span style={{ fontSize: '15px', fontWeight: '700', color: '#F8F6F2' }}>
+                      <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)' }}>
                         Заказ #{order.id}
                       </span>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: '10px' }}>
@@ -355,7 +356,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
                             }}
                           />
                           <div>
-                            <div style={{ fontWeight: '600', color: '#F8F6F2', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <div style={{ fontWeight: '600', color: 'var(--text-heading)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               <span>{item.product_title}</span>
                               {item.is_custom && (
                                 <span
@@ -439,7 +440,7 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
                     }}
                   >
                     <div>
-                      Адрес: <span style={{ color: '#F8F6F2' }}>{order.address}</span>
+                      Адрес: <span style={{ color: 'var(--text-heading)' }}>{order.address}</span>
                     </div>
                     <div style={{ fontSize: '15px', fontWeight: '700', color: 'var(--wood-light)' }}>
                       Итого: {formatPrice(order.total_price)}

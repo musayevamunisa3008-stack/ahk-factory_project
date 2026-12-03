@@ -312,7 +312,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
           <div
             className="glass-card animate-fade-in"
             style={{
-              padding: '48px 40px',
+              padding: '32px 20px',
               textAlign: 'center',
               border: '1px solid var(--border-accent)'
             }}
@@ -476,7 +476,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
             <h1
               className="serif-title"
-              style={{ fontSize: '32px', color: '#F8F6F2', marginBottom: '12px', fontWeight: '600' }}
+              style={{ fontSize: 'clamp(24px, 4vw, 32px)', color: 'var(--text-heading)', marginBottom: '12px', fontWeight: '600' }}
             >
               {t('order_success_title')} {completedOrder.user_name}!
             </h1>
@@ -509,7 +509,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginBottom: '3px' }}>
-                    <span style={{ color: '#F8F6F2', fontWeight: '600' }}>
+                    <span style={{ color: 'var(--text-heading)', fontWeight: '600' }}>
                       {item.product_title} × {item.quantity} шт.
                       {item.is_custom && (
                         <span
@@ -564,7 +564,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   fontSize: '16px'
                 }}
               >
-                <span style={{ color: '#F8F6F2' }}>{t('checkout_total')}</span>
+                <span style={{ color: 'var(--text-heading)' }}>{t('checkout_total')}</span>
                 <span style={{ color: 'var(--wood-light)' }}>
                   {formatPrice(completedOrder.total_price)}
                 </span>
@@ -623,7 +623,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
             >
               <ShoppingBag size={34} color="var(--wood-warm)" />
             </div>
-            <h2 className="serif-title" style={{ fontSize: '28px', color: '#F8F6F2', marginBottom: '10px' }}>
+            <h2 className="serif-title" style={{ fontSize: '28px', color: 'var(--text-heading)', marginBottom: '10px' }}>
               {t('cart_empty_title')}
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: '1.6', marginBottom: '28px' }}>
@@ -651,20 +651,13 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
           <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>
             {t('nav_home')} / {t('cart_title')}
           </div>
-          <h1 className="serif-title" style={{ fontSize: 'clamp(28px, 4vw, 42px)', color: '#F8F6F2' }}>
+          <h1 className="serif-title" style={{ fontSize: 'clamp(24px, 4vw, 40px)', color: 'var(--text-heading)' }}>
             {t('cart_title')}
           </h1>
         </div>
 
         {/* Two Columns Grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-            gap: '36px',
-            alignItems: 'flex-start'
-          }}
-        >
+        <div className="checkout-grid">
           {/* =================================================== */}
           {/* LEFT: CART ITEMS LIST */}
           {/* =================================================== */}
@@ -677,7 +670,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                 marginBottom: '18px'
               }}
             >
-              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#F8F6F2' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-heading)' }}>
                 {t('cart_items_count')} ({cart.length})
               </h3>
               <button
@@ -706,9 +699,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   key={item.cart_item_id || `${item.product_id}-${idx}`}
                   className="glass-card"
                   style={{
-                    padding: '18px',
+                    padding: '14px',
                     display: 'flex',
-                    gap: '18px',
+                    gap: '12px',
                     alignItems: 'center',
                     flexWrap: 'wrap'
                   }}
@@ -722,8 +715,8 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                       e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
                     }}
                     style={{
-                      width: '84px',
-                      height: '84px',
+                      width: '72px',
+                      height: '72px',
                       borderRadius: '10px',
                       objectFit: 'cover',
                       flexShrink: 0,
@@ -732,7 +725,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   />
 
                   {/* Info */}
-                  <div style={{ flex: 1, minWidth: '180px' }}>
+                  <div style={{ flex: 1, minWidth: '150px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--wood-light)', fontWeight: '600' }}>
                         {tCategory(item.category)}
@@ -754,7 +747,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                       )}
                     </div>
 
-                    <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '4px' }}>
                       {tProduct({ id: item.product_id || item.id, ...item }).title}
                     </h4>
 
@@ -778,7 +771,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                     {item.wood_finish && (
                       <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px' }}>
                         🪵 {t('custom_wood_label')}{' '}
-                        <strong style={{ color: '#F8F6F2' }}>{item.wood_finish}</strong>
+                        <strong style={{ color: 'var(--text-heading)' }}>{item.wood_finish}</strong>
                       </div>
                     )}
 
@@ -788,7 +781,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                       !item.fabric_type.toLowerCase().includes('none') && (
                         <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                           🧵 {t('custom_fabric_label')}{' '}
-                          <strong style={{ color: '#F8F6F2' }}>{item.fabric_type}</strong>
+                          <strong style={{ color: 'var(--text-heading)' }}>{item.fabric_type}</strong>
                         </div>
                       )}
 
@@ -892,7 +885,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value)}
                 className="input-field"
-                style={{ flex: 1, minWidth: '180px', padding: '10px 14px', fontSize: '14px' }}
+                style={{ flex: 1, minWidth: '120px', padding: '10px 14px', fontSize: '14px' }}
               />
               <button
                 type="button"
@@ -919,8 +912,8 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
           {/* RIGHT: CHECKOUT & AUTH ENFORCEMENT */}
           {/* =================================================== */}
           <div>
-            <div className="glass-card" style={{ padding: '32px 28px' }}>
-              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#F8F6F2', marginBottom: '20px' }}>
+            <div className="glass-card" style={{ padding: '22px 18px' }}>
+              <h3 style={{ fontSize: '19px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '18px' }}>
                 {t('checkout_details')}
               </h3>
 
@@ -950,7 +943,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   >
                     <Lock size={22} color="var(--wood-light)" />
                   </div>
-                  <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px' }}>
+                  <h4 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '8px' }}>
                     {t('checkout_auth_required_title')}
                   </h4>
                   <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '18px' }}>
@@ -982,7 +975,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <CheckCircle2 size={18} color="#34D399" />
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#F8F6F2' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-heading)' }}>
                         {user.first_name} {user.last_name}
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
@@ -1148,7 +1141,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                     <span>{t('checkout_cost_items')}</span>
-                    <span style={{ color: '#F8F6F2' }}>{formatPrice(totalAmount)}</span>
+                    <span style={{ color: 'var(--text-heading)' }}>{formatPrice(totalAmount)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                     <span>{t('checkout_delivery')}</span>
@@ -1160,7 +1153,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                         </span>
                       </span>
                     ) : (
-                      <span style={{ color: '#F8F6F2', fontWeight: '600' }}>
+                      <span style={{ color: 'var(--text-heading)', fontWeight: '600' }}>
                         {formatPrice(DEFAULT_DELIVERY_FEE)}
                       </span>
                     )}
@@ -1181,7 +1174,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                       fontWeight: '800'
                     }}
                   >
-                    <span style={{ color: '#F8F6F2' }}>{t('checkout_total')}</span>
+                    <span style={{ color: 'var(--text-heading)' }}>{t('checkout_total')}</span>
                     <span style={{ color: 'var(--wood-light)', fontFamily: 'var(--font-heading)', fontSize: '22px' }}>
                       {formatPrice(finalPrice)}
                     </span>

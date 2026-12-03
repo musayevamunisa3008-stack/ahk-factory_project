@@ -8,10 +8,10 @@ export const Footer = ({ setActivePage }) => {
   return (
     <footer
       style={{
-        backgroundColor: '#090A0C',
-        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-        padding: '70px 0 35px 0',
-        marginTop: '100px',
+        backgroundColor: 'var(--bg-footer)',
+        borderTop: '1px solid var(--border-subtle)',
+        padding: '44px 0 28px 0',
+        marginTop: '48px',
         color: 'var(--text-secondary)'
       }}
     >
@@ -19,14 +19,13 @@ export const Footer = ({ setActivePage }) => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '40px',
-            marginBottom: '50px'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '28px',
+            marginBottom: '36px'
           }}
         >
-          {/* Brand Col */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
               <div
                 style={{
                   width: '32px',
@@ -43,16 +42,16 @@ export const Footer = ({ setActivePage }) => {
               <span
                 style={{
                   fontFamily: 'var(--font-heading)',
-                  fontSize: '20px',
+                  fontSize: '19px',
                   fontWeight: '800',
-                  color: '#F8F6F2',
+                  color: 'var(--text-heading)',
                   letterSpacing: '0.06em'
                 }}
               >
                 Ahk Factory
               </span>
             </div>
-            <p style={{ fontSize: '14px', lineHeight: '1.7', color: 'var(--text-muted)', marginBottom: '20px' }}>
+            <p style={{ fontSize: '13px', lineHeight: '1.6', color: 'var(--text-muted)', marginBottom: '14px' }}>
               {t('footer_text')}
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--wood-light)', fontSize: '13px' }}>
@@ -61,142 +60,90 @@ export const Footer = ({ setActivePage }) => {
             </div>
           </div>
 
-          {/* Catalog Categories */}
           <div>
-            <h4
-              style={{
-                color: '#F8F6F2',
-                fontSize: '16px',
-                fontWeight: '600',
-                marginBottom: '18px',
-                letterSpacing: '0.02em'
-              }}
-            >
+            <h4 style={{ color: 'var(--text-heading)', fontSize: '15px', fontWeight: '600', marginBottom: '14px' }}>
               {t('cat_title')}
             </h4>
-            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '14px' }}>
-              <li>
-                <button
-                  onClick={() => setActivePage('catalog')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: 0 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--wood-light)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                >
-                  {t('cat_tables')}
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => setActivePage('catalog')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: 0 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--wood-light)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                >
-                  {t('cat_wardrobes')}
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => setActivePage('catalog')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: 0 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--wood-light)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                >
-                  {t('cat_chairs')}
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => setActivePage('catalog')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: 0 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--wood-light)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                >
-                  {t('cat_doors')}
-                </button>
-              </li>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
+              {[t('cat_tables'), t('cat_wardrobes'), t('cat_chairs'), t('cat_doors')].map((label) => (
+                <li key={label}>
+                  <button
+                    onClick={() => setActivePage('catalog')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      padding: 0
+                    }}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Production & Workshop */}
           <div>
-            <h4
-              style={{
-                color: '#F8F6F2',
-                fontSize: '16px',
-                fontWeight: '600',
-                marginBottom: '18px',
-                letterSpacing: '0.02em'
-              }}
-            >
+            <h4 style={{ color: 'var(--text-heading)', fontSize: '15px', fontWeight: '600', marginBottom: '14px' }}>
               {t('nav_about')}
             </h4>
-            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                <MapPin size={16} color="var(--wood-warm)" style={{ marginTop: '2px', flexShrink: 0 }} />
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <MapPin size={15} color="var(--wood-warm)" style={{ marginTop: '2px', flexShrink: 0 }} />
                 <span>г. Ташкент, Мирабадский район, ул. Нукус, 29 ({t('footer_showroom')})</span>
               </li>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Clock size={16} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>10:00 - 21:00</span>
               </li>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Phone size={16} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Phone size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>+998 (71) 200-45-67</span>
               </li>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Mail size={16} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Mail size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>atelier@ahkfactory.uz</span>
               </li>
             </ul>
           </div>
 
-          {/* Standards */}
           <div>
-            <h4
-              style={{
-                color: '#F8F6F2',
-                fontSize: '16px',
-                fontWeight: '600',
-                marginBottom: '18px',
-                letterSpacing: '0.02em'
-              }}
-            >
+            <h4 style={{ color: 'var(--text-heading)', fontSize: '15px', fontWeight: '600', marginBottom: '14px' }}>
               Стандарты качества
             </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Award size={16} color="var(--wood-warm)" />
+                <Award size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>Европейская фурнитура Blum и AGB</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles size={16} color="var(--wood-warm)" />
+                <Sparkles size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>Эко-масла Rubio Monocoat</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ShieldCheck size={16} color="var(--wood-warm)" />
+                <ShieldCheck size={15} color="var(--wood-warm)" style={{ flexShrink: 0 }} />
                 <span>Контроль влажности 8±2%</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom bar */}
         <div
           style={{
-            borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-            paddingTop: '25px',
+            borderTop: '1px solid var(--border-subtle)',
+            paddingTop: '20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '16px',
-            fontSize: '13px',
+            gap: '12px',
+            fontSize: '12px',
             color: 'var(--text-muted)'
           }}
         >
           <div>© {new Date().getFullYear()} Ahk Factory. {t('footer_rights')}</div>
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span>Политика конфиденциальности</span>
             <span>Договор оферты</span>
             <button
@@ -206,7 +153,7 @@ export const Footer = ({ setActivePage }) => {
                 border: 'none',
                 color: 'var(--text-muted)',
                 cursor: 'pointer',
-                fontSize: '13px',
+                fontSize: '12px',
                 textDecoration: 'underline'
               }}
             >

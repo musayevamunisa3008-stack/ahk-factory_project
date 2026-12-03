@@ -7,21 +7,21 @@ export const DeviceModeFloatingSwitch = () => {
 
   return (
     <div
+      className="hide-on-mobile"
       style={{
         position: 'fixed',
         bottom: '24px',
         left: '24px',
-        zIndex: 9000,
+        zIndex: 900,
         display: 'flex',
         alignItems: 'center',
         gap: '6px',
         padding: '6px 10px',
-        backgroundColor: 'rgba(17, 19, 23, 0.92)',
+        backgroundColor: 'var(--bg-card)',
         backdropFilter: 'blur(16px)',
         border: '1px solid var(--border-accent)',
         borderRadius: '999px',
-        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.45)',
-        transition: 'all 0.2s ease'
+        boxShadow: 'var(--shadow-elevated)'
       }}
     >
       <button
@@ -67,11 +67,8 @@ export const DeviceModeFloatingSwitch = () => {
           color: 'var(--text-muted)',
           cursor: 'pointer',
           padding: '6px',
-          borderRadius: '50%',
-          transition: 'color 0.2s'
+          borderRadius: '50%'
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#fff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
         title="Настройки выбора устройства"
       >
         <Sliders size={15} />
@@ -79,4 +76,3 @@ export const DeviceModeFloatingSwitch = () => {
     </div>
   );
 };
-

@@ -200,10 +200,11 @@ export const AuthModal = () => {
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
-          padding: '36px 32px',
+          padding: '26px 20px',
           maxWidth: '460px',
           width: '100%',
-          position: 'relative'
+          position: 'relative',
+          overflowY: 'auto'
         }}
       >
         {/* Close Button */}
@@ -262,9 +263,9 @@ export const AuthModal = () => {
           <h3
             style={{
               fontFamily: 'var(--font-heading)',
-              fontSize: '24px',
+              fontSize: '22px',
               fontWeight: '700',
-              color: '#F8F6F2',
+              color: 'var(--text-heading)',
               marginBottom: '6px'
             }}
           >

@@ -29,11 +29,13 @@ export const DeviceSelectorModal = () => {
         style={{
           width: '100%',
           maxWidth: '680px',
-          padding: '40px 32px',
-          borderRadius: '24px',
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          padding: '28px 20px',
+          borderRadius: '22px',
           border: '1px solid var(--border-accent)',
-          backgroundColor: '#111317',
-          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.7), 0 0 40px rgba(200, 155, 109, 0.15)',
+          backgroundColor: 'var(--bg-card)',
+          boxShadow: 'var(--shadow-elevated)',
           position: 'relative'
         }}
       >
@@ -87,8 +89,8 @@ export const DeviceSelectorModal = () => {
           <h2
             className="serif-title"
             style={{
-              fontSize: 'clamp(24px, 4vw, 32px)',
-              color: '#F8F6F2',
+              fontSize: 'clamp(22px, 4vw, 32px)',
+              color: 'var(--text-heading)',
               marginBottom: '10px'
             }}
           >
@@ -103,9 +105,9 @@ export const DeviceSelectorModal = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '20px',
-            marginBottom: '28px'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '16px',
+            marginBottom: '24px'
           }}
         >
           {/* 1. Mobile Option */}
@@ -155,7 +157,7 @@ export const DeviceSelectorModal = () => {
               <Smartphone size={32} />
             </div>
 
-            <h3 style={{ fontSize: '19px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '8px' }}>
               Телефон (Mobile)
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '20px', flex: 1 }}>
@@ -226,7 +228,7 @@ export const DeviceSelectorModal = () => {
               <Monitor size={32} />
             </div>
 
-            <h3 style={{ fontSize: '19px', fontWeight: '700', color: '#F8F6F2', marginBottom: '8px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '8px' }}>
               Ноутбук / ПК (Desktop)
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '20px', flex: 1 }}>

@@ -908,7 +908,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
 
             <h1
               className="serif-title"
-              style={{ fontSize: '26px', color: '#F8F6F2', marginBottom: '8px', fontWeight: '600' }}
+              style={{ fontSize: '24px', color: 'var(--text-heading)', marginBottom: '8px', fontWeight: '600' }}
             >
               {t('admin_gate_title')}
             </h1>
@@ -1087,7 +1087,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
               <span className="badge-pill badge-green">{t('admin_badge')}</span>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{t('admin_system_title')}</span>
             </div>
-            <h1 className="serif-title" style={{ fontSize: 'clamp(26px, 4vw, 36px)', color: '#F8F6F2' }}>
+            <h1 className="serif-title" style={{ fontSize: 'clamp(22px, 4vw, 36px)', color: 'var(--text-heading)' }}>
               {t('admin_title')}
             </h1>
           </div>
@@ -1123,9 +1123,9 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '20px',
-                marginBottom: '36px'
+                gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                gap: '12px',
+                marginBottom: '28px'
               }}
             >
               <div className="glass-card" style={{ padding: '22px' }}>
@@ -1146,7 +1146,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                   <span style={{ fontSize: '13px', fontWeight: '600' }}>{t('admin_orders_count')}</span>
                   <Package size={20} color="#60A5FA" />
                 </div>
-                <div style={{ fontSize: '24px', fontWeight: '800', color: '#F8F6F2', fontFamily: 'var(--font-heading)' }}>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-heading)', fontFamily: 'var(--font-heading)' }}>
                   {totalOrdersCount}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
@@ -1159,7 +1159,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                   <span style={{ fontSize: '13px', fontWeight: '600' }}>{t('admin_buyers_count')}</span>
                   <Users size={20} color="#34D399" />
                 </div>
-                <div style={{ fontSize: '24px', fontWeight: '800', color: '#F8F6F2', fontFamily: 'var(--font-heading)' }}>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-heading)', fontFamily: 'var(--font-heading)' }}>
                   {totalBuyersCount}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
@@ -1172,7 +1172,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                   <span style={{ fontSize: '13px', fontWeight: '600' }}>{t('admin_avg_check')}</span>
                   <TrendingUp size={20} color="var(--wood-warm)" />
                 </div>
-                <div style={{ fontSize: '24px', fontWeight: '800', color: '#F8F6F2', fontFamily: 'var(--font-heading)' }}>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-heading)', fontFamily: 'var(--font-heading)' }}>
                   {formatPrice(averageCheckAmount)}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
@@ -1364,11 +1364,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: '16px', fontWeight: '800', color: '#F8F6F2' }}>
+                          <div style={{ fontSize: '16px', fontWeight: '800', color: 'var(--text-heading)' }}>
                             {order.admin_quick_summary}
                           </div>
                           <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                            {t('admin_customer_label')} <strong style={{ color: '#F8F6F2' }}>{order.user_name}</strong> • {order.user_email} • {order.phone}
+                            {t('admin_customer_label')} <strong style={{ color: 'var(--text-heading)' }}>{order.user_name}</strong> • {order.user_email} • {order.phone}
                           </div>
                         </div>
 
@@ -2286,10 +2286,10 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     key={p.id}
                     className="glass-card"
                     style={{
-                      padding: '20px',
+                      padding: '16px',
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                      gap: '20px',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                      gap: '16px',
                       alignItems: 'center',
                       border: p.in_stock ? '1px solid var(--border-subtle)' : '1px solid rgba(239, 68, 68, 0.25)',
                       background: p.in_stock ? 'rgba(25, 27, 31, 0.65)' : 'rgba(20, 15, 18, 0.65)',

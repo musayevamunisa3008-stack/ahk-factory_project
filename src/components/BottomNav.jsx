@@ -1,0 +1,219 @@
+import React, { useState } from 'react';
+import { Home, LayoutGrid, ShoppingBag, Package, User, LogOut, Shield, X } from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+
+const BOTTOM_LABELS = {
+  ru: { home: 'Главная', catalog: 'Каталог', cart: 'Корзина', orders: 'Заказы', profile: 'Профиль', account: 'Личный кабинет' },
+  uz: { home: 'Bosh sahifa', catalog: 'Katalog', cart: 'Savat', orders: 'Buyurtma', profile: 'Profil', account: 'Shaxsiy kabinet' },
+  en: { home: 'Home', catalog: 'Catalog', cart: 'Cart', orders: 'Orders', profile: 'Profile', account: 'Account' },
+  tr: { home: 'Ana sayfa', catalog: 'Katalog', cart: 'Sepet', orders: 'Sipariş', profile: 'Profil', account: 'Hesabım' }
+};
+
+export const BottomNav = ({ activePage, setActivePage, openMyOrders }) => {
+  const { cartCount } = useCart();
+  const { user, isLoggedIn, openAuthModal, logout } = useAuth();
+  const { lang, t } = useLanguage();
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+
+  const labels = BOTTOM_LABELS[lang] || BOTTOM_LABELS.ru;
+
+  const navigate = (page) => {
+    setActivePage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOrdersClick = () => {
+    if (!isLoggedIn) {
+      openAuthModal('login', () => openMyOrders());
+      return;
+    }
+    openMyOrders();
+  };
+
+  const handleProfileClick = () => {
+    if (!isLoggedIn) {
+      openAuthModal('login');
+      return;
+    }
+    setProfileSheetOpen(true);
+  };
+
+  const itemStyle = (isActive) => ({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '3px',
+    flex: 1,
+    background: 'none',
+    border: 'none',
+    color: isActive ? 'var(--wood-light)' : 'var(--text-secondary)',
+    cursor: 'pointer',
+    padding: '4px 2px',
+    minWidth: 0,
+    position: 'relative',
+    transition: 'color 0.2s ease'
+  });
+
+  const labelStyle = (isActive) => ({
+    fontSize: '10px',
+    fontWeight: isActive ? '700' : '500',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    maxWidth: '100%'
+  });
+
+  return (
+    <>
+      <nav className="mobile-bottom-nav" aria-label="Мобильная навигация">
+        <button onClick={() => navigate('home')} style={itemStyle(activePage === 'home')}>
+          <Home size={20} strokeWidth={activePage === 'home' ? 2.4 : 1.9} />
+          <span style={labelStyle(activePage === 'home')}>{labels.home}</span>
+        </button>
+
+        <button onClick={() => navigate('catalog')} style={itemStyle(activePage === 'catalog')}>
+          <LayoutGrid size={20} strokeWidth={activePage === 'catalog' ? 2.4 : 1.9} />
+          <span style={labelStyle(activePage === 'catalog')}>{labels.catalog}</span>
+        </button>
+
+        <button onClick={() => navigate('cart')} style={itemStyle(activePage === 'cart')}>
+          <div style={{ position: 'relative', display: 'flex' }}>
+            <ShoppingBag size={20} strokeWidth={activePage === 'cart' ? 2.4 : 1.9} />
+            {cartCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-5px',
+                  right: '-9px',
+                  backgroundColor: 'var(--wood-warm)',
+                  color: '#0C0D0F',
+                  fontSize: '10px',
+                  fontWeight: '800',
+                  minWidth: '16px',
+                  height: '16px',
+                  padding: '0 4px',
+                  borderRadius: '999px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  lineHeight: 1
+                }}
+              >
+                {cartCount > 99 ? '99+' : cartCount}
+              </span>
+            )}
+          </div>
+          <span style={labelStyle(activePage === 'cart')}>{labels.cart}</span>
+        </button>
+
+        <button onClick={handleOrdersClick} style={itemStyle(false)}>
+          <Package size={20} strokeWidth={1.9} />
+          <span style={labelStyle(false)}>{labels.orders}</span>
+        </button>
+
+        <button onClick={handleProfileClick} style={itemStyle(profileSheetOpen || activePage === 'admin')}>
+          <User size={20} strokeWidth={isLoggedIn ? 2.3 : 1.9} />
+          <span style={labelStyle(profileSheetOpen || activePage === 'admin')}>
+            {isLoggedIn && user?.first_name ? user.first_name : labels.profile}
+          </span>
+        </button>
+      </nav>
+
+      {profileSheetOpen && isLoggedIn && (
+        <div className="modal-overlay" onClick={() => setProfileSheetOpen(false)}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '380px',
+              padding: '22px 18px',
+              borderRadius: '18px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <div
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '50%',
+                    background: 'var(--wood-warm)',
+                    color: '#0C0D0F',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '800',
+                    flexShrink: 0
+                  }}
+                >
+                  {user.first_name ? user.first_name[0].toUpperCase() : 'U'}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {user.first_name} {user.last_name}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {user.email}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setProfileSheetOpen(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                onClick={() => {
+                  setProfileSheetOpen(false);
+                  openMyOrders();
+                }}
+                className="btn-secondary"
+                style={{ width: '100%', justifyContent: 'flex-start', padding: '12px 14px', fontSize: '14px' }}
+              >
+                <Package size={16} color="var(--wood-warm)" />
+                <span>{t('nav_my_orders')}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setProfileSheetOpen(false);
+                  navigate('admin');
+                }}
+                className="btn-secondary"
+                style={{ width: '100%', justifyContent: 'flex-start', padding: '12px 14px', fontSize: '14px' }}
+              >
+                <Shield size={16} color="var(--wood-warm)" />
+                <span>{t('nav_admin')}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setProfileSheetOpen(false);
+                  logout();
+                }}
+                className="btn-secondary"
+                style={{
+                  width: '100%',
+                  justifyContent: 'flex-start',
+                  padding: '12px 14px',
+                  fontSize: '14px',
+                  color: 'var(--accent-red)'
+                }}
+              >
+                <LogOut size={16} />
+                <span>{t('nav_logout')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
