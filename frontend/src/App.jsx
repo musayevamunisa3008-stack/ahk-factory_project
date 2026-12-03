@@ -20,7 +20,7 @@ import { DeviceModeFloatingSwitch } from './components/DeviceModeFloatingSwitch'
 import { Toast } from './components/Toast';
 import { INITIAL_PRODUCTS } from './data/initialProducts';
 import { getApiUrl, resolveAssetUrl } from './config/api';
-import { getStoredProducts } from './services/storageService';
+import { getStoredProducts, fetchCloudOrders } from './services/storageService';
 
 const mapProductImages = (items) => {
   if (!Array.isArray(items)) return [];
@@ -58,7 +58,15 @@ export function AppContent() {
     fetchProducts();
     const onProductsUpdated = () => fetchProducts();
     window.addEventListener('ahk_products_updated', onProductsUpdated);
-    return () => window.removeEventListener('ahk_products_updated', onProductsUpdated);
+
+    fetchCloudOrders().catch(() => {});
+    const onOnline = () => fetchCloudOrders().catch(() => {});
+    window.addEventListener('online', onOnline);
+
+    return () => {
+      window.removeEventListener('ahk_products_updated', onProductsUpdated);
+      window.removeEventListener('online', onOnline);
+    };
   }, []);
 
   useEffect(() => {

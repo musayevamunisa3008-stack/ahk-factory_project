@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
-import { getStoredOrders, saveOrder, fetchCloudOrderById } from '../services/storageService';
+import { getStoredOrders, saveOrder, retryOrderSync, fetchCloudOrderById } from '../services/storageService';
 import confetti from 'canvas-confetti';
 import {
   ShoppingBag,
@@ -25,7 +25,8 @@ import {
   Map,
   Ruler,
   Clock,
-  RefreshCw
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 import { LocationPickerMap } from './LocationPickerMap';
 
@@ -45,6 +46,16 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
   const [discount, setDiscount] = useState(0);
   const [promoApplied, setPromoApplied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
+  const [cloudSyncWarning, setCloudSyncWarning] = useState(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const [completedOrder, setCompletedOrder] = useState(() => {
     try {
       const saved = localStorage.getItem('ahk_active_completed_order');
@@ -187,6 +198,43 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
     };
   }, [completedOrder?.id, completedOrder?.status, user?.id]);
 
+  const finalizeOrderSuccess = (order) => {
+    if (promoApplied) {
+      if (user?.id) localStorage.setItem(`ahk_promo_used_${user.id}`, 'true');
+      if (user?.email) localStorage.setItem(`ahk_promo_used_${user.email}`, 'true');
+      localStorage.setItem('ahk_promo_used_guest', 'true');
+      if (user) {
+        user.used_promo = true;
+        try {
+          localStorage.setItem('furniture_user', JSON.stringify({ ...user, used_promo: true }));
+        } catch (e) {}
+      }
+    }
+
+    try {
+      confetti({
+        particleCount: 120,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#C89B6D', '#E0B68A', '#34D399', '#FFFFFF']
+      });
+    } catch (e) {}
+
+    try {
+      const userOrdersKey = user?.id ? `ahk_user_orders_${user.id}` : 'ahk_user_orders_guest';
+      const existing = JSON.parse(localStorage.getItem(userOrdersKey) || '[]');
+      const updated = [order, ...existing.filter((o) => String(o.id) !== String(order.id))];
+      localStorage.setItem(userOrdersKey, JSON.stringify(updated));
+    } catch (e) {}
+
+    setCompletedOrder(order);
+    try {
+      localStorage.setItem('ahk_active_completed_order', JSON.stringify(order));
+      localStorage.setItem('ahk_active_order_id', String(order.id));
+    } catch (e) {}
+    clearCart();
+  };
+
   // Submit Order
   const handleCheckout = async (e) => {
     e.preventDefault();
@@ -202,6 +250,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
     setLoading(true);
     setErrorMessage('');
+    setCloudSyncWarning(null);
 
     try {
       const itemsPayload = cart.map((item) => ({
@@ -221,49 +270,65 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
         total_price: finalPrice
       };
 
-      const finalOrder = await saveOrder(orderPayload, user);
+      const saveResult = await saveOrder(orderPayload, user);
+      if (!isMountedRef.current) return;
 
-      // Mark promo code as used permanently for this user
-      if (promoApplied) {
-        if (user?.id) localStorage.setItem(`ahk_promo_used_${user.id}`, 'true');
-        if (user?.email) localStorage.setItem(`ahk_promo_used_${user.email}`, 'true');
-        localStorage.setItem('ahk_promo_used_guest', 'true');
-        if (user) {
-          user.used_promo = true;
-          try {
-            localStorage.setItem('furniture_user', JSON.stringify({ ...user, used_promo: true }));
-          } catch (e) {}
-        }
+      if (!saveResult.synced) {
+        try {
+          const userOrdersKey = user?.id ? `ahk_user_orders_${user.id}` : 'ahk_user_orders_guest';
+          const existing = JSON.parse(localStorage.getItem(userOrdersKey) || '[]');
+          const updated = [saveResult.order, ...existing.filter((o) => String(o.id) !== String(saveResult.order.id))];
+          localStorage.setItem(userOrdersKey, JSON.stringify(updated));
+        } catch (e) {}
+
+        setCloudSyncWarning({
+          order: saveResult.order,
+          error: saveResult.error || 'Не удалось связаться с облачным сервером'
+        });
+        return;
       }
 
-      // Launch victory confetti
-      try {
-        confetti({
-          particleCount: 120,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#C89B6D', '#E0B68A', '#34D399', '#FFFFFF']
-        });
-      } catch (e) {}
-
-      // Save order to client-side orders list for instant access in "My Orders"
-      try {
-        const userOrdersKey = user?.id ? `ahk_user_orders_${user.id}` : 'ahk_user_orders_guest';
-        const existing = JSON.parse(localStorage.getItem(userOrdersKey) || '[]');
-        const updated = [finalOrder, ...existing.filter(o => o.id !== finalOrder.id)];
-        localStorage.setItem(userOrdersKey, JSON.stringify(updated));
-      } catch (e) {}
-
-      setCompletedOrder(finalOrder);
-      try {
-        localStorage.setItem('ahk_active_completed_order', JSON.stringify(finalOrder));
-        localStorage.setItem('ahk_active_order_id', String(finalOrder.id));
-      } catch (e) {}
-      clearCart();
+      finalizeOrderSuccess(saveResult.order);
     } catch (err) {
-      setErrorMessage(err.message || 'Не удалось оформить заказ');
+      if (isMountedRef.current) {
+        setErrorMessage(err.message || 'Не удалось оформить заказ');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+    }
+  };
+
+  const handleRetryCloudSync = async () => {
+    const targetOrder = cloudSyncWarning?.order || completedOrder;
+    if (!targetOrder) return;
+
+    setRetryingSync(true);
+    try {
+      const retryRes = await retryOrderSync(targetOrder);
+      if (!isMountedRef.current) return;
+
+      if (retryRes.synced) {
+        setCloudSyncWarning(null);
+        if (completedOrder) {
+          setCompletedOrder(retryRes.order);
+          try {
+            localStorage.setItem('ahk_active_completed_order', JSON.stringify(retryRes.order));
+          } catch {}
+        } else {
+          finalizeOrderSuccess(retryRes.order);
+        }
+      } else {
+        setCloudSyncWarning({
+          order: retryRes.order || targetOrder,
+          error: retryRes.error || 'Повторная отправка не удалась'
+        });
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setRetryingSync(false);
+      }
     }
   };
 
@@ -444,9 +509,45 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
               {t('order_success_title')} {completedOrder.user_name}!
             </h1>
 
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: '1.6', marginBottom: '28px' }}>
+            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: '1.6', marginBottom: '20px' }}>
               {t('order_success_desc')} ({completedOrder.phone})
             </p>
+
+            {completedOrder.synced === false && (
+              <div
+                style={{
+                  background: 'rgba(251, 191, 36, 0.12)',
+                  border: '1px solid rgba(251, 191, 36, 0.45)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '14px 16px',
+                  marginBottom: '20px',
+                  textAlign: 'left',
+                  fontSize: '13px',
+                  color: '#FBBF24'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', marginBottom: '6px' }}>
+                  <AlertTriangle size={16} />
+                  <span>Заказ сохранён локально и ожидает отправки в облако</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRetryCloudSync}
+                  disabled={retryingSync}
+                  className="btn-secondary"
+                  style={{
+                    marginTop: '6px',
+                    padding: '8px 14px',
+                    fontSize: '12px',
+                    borderColor: 'rgba(251, 191, 36, 0.5)',
+                    color: '#FBBF24'
+                  }}
+                >
+                  <RefreshCw size={14} className={retryingSync ? 'animate-spin' : ''} />
+                  <span>{retryingSync ? 'Отправка...' : 'Повторить отправку в облако'}</span>
+                </button>
+              </div>
+            )}
 
             {/* Order summary box */}
             <div
@@ -1090,6 +1191,51 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   </div>
                 )}
 
+                {cloudSyncWarning && (
+                  <div
+                    style={{
+                      background: 'rgba(251, 191, 36, 0.12)',
+                      border: '1px solid rgba(251, 191, 36, 0.45)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '14px',
+                      fontSize: '13px',
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#FBBF24', fontWeight: '700', marginBottom: '6px' }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                      <span>Заказ #{cloudSyncWarning.order?.id} сохранён локально, но не отправлен в облако</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
+                      Причина: {cloudSyncWarning.error}. Проверьте интернет и повторите отправку, чтобы заказ сразу появился в админ-панели.
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={handleRetryCloudSync}
+                        disabled={retryingSync}
+                        className="btn-primary"
+                        style={{ padding: '10px 14px', fontSize: '13px', flex: '1 1 180px' }}
+                      >
+                        <RefreshCw size={15} className={retryingSync ? 'animate-spin' : ''} />
+                        <span>{retryingSync ? 'Отправка заказа...' : 'Повторить отправку в облако'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ord = cloudSyncWarning.order;
+                          setCloudSyncWarning(null);
+                          finalizeOrderSuccess(ord);
+                        }}
+                        className="btn-secondary"
+                        style={{ padding: '10px 14px', fontSize: '12px' }}
+                      >
+                        Завершить офлайн
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Price Breakdown */}
                 <div
                   style={{
@@ -1146,22 +1292,33 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || retryingSync}
                   className="btn-primary"
                   style={{
                     width: '100%',
                     padding: '16px',
                     fontSize: '16px',
                     marginTop: '8px',
-                    opacity: !isLoggedIn ? 0.6 : 1
+                    opacity: !isLoggedIn || loading || retryingSync ? 0.7 : 1,
+                    cursor: loading || retryingSync ? 'wait' : 'pointer'
                   }}
                 >
-                  {loading
-                    ? t('checkout_loading')
-                    : !isLoggedIn
-                    ? t('checkout_auth_required_title')
-                    : `${t('checkout_submit_btn')} (${formatPrice(finalPrice)})`}
-                  <ArrowRight size={18} />
+                  {loading ? (
+                    <>
+                      <RefreshCw size={18} className="animate-spin" />
+                      <span>Отправка заказа...</span>
+                    </>
+                  ) : !isLoggedIn ? (
+                    <>
+                      <span>{t('checkout_auth_required_title')}</span>
+                      <ArrowRight size={18} />
+                    </>
+                  ) : (
+                    <>
+                      <span>{`${t('checkout_submit_btn')} (${formatPrice(finalPrice)})`}</span>
+                      <ArrowRight size={18} />
+                    </>
+                  )}
                 </button>
               </form>
             </div>

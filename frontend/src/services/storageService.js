@@ -259,6 +259,8 @@ export const createStoredOrder = (orderData, user) => {
     delivery_fee: Number(orderData.delivery_fee) || 0,
     total_price: Number(orderData.total_price) || 0,
     status: 'Новый',
+    synced: false,
+    _pendingSync: true,
     created_at: new Date().toISOString(),
     items: Array.isArray(orderData.items)
       ? orderData.items.map((item) => ({
@@ -298,6 +300,8 @@ export const createStoredOrder = (orderData, user) => {
 export const saveOrder = async (orderData, user) => {
   const localOrder = createStoredOrder(orderData, user);
   let finalOrder = { ...localOrder };
+  let synced = false;
+  let syncError = null;
 
   if (isSupabaseConfigured()) {
     try {
@@ -329,7 +333,8 @@ export const saveOrder = async (orderData, user) => {
         const created = await res.json();
         const cloudRow = Array.isArray(created) ? created[0] : created;
         if (cloudRow && cloudRow.id) {
-          finalOrder = normalizeOrder(cloudRow);
+          finalOrder = { ...normalizeOrder(cloudRow), synced: true, _pendingSync: false };
+          synced = true;
           const cached = getStoredOrders().map((o) =>
             String(o.id) === String(localOrder.id) ? finalOrder : o
           );
@@ -340,25 +345,31 @@ export const saveOrder = async (orderData, user) => {
           } catch {}
         }
       } else {
-        const cached = getStoredOrders().map((o) =>
-          String(o.id) === String(localOrder.id) ? { ...o, _pendingSync: true } : o
-        );
-        writeOrdersCache(cached);
+        syncError = `HTTP ${res.status}`;
       }
     } catch (err) {
+      syncError = err?.message || 'Ошибка соединения с Supabase';
       console.warn('Supabase order upload failed, kept in localStorage:', err);
-      const cached = getStoredOrders().map((o) =>
-        String(o.id) === String(localOrder.id) ? { ...o, _pendingSync: true } : o
-      );
-      writeOrdersCache(cached);
     }
   } else {
-    finalOrder = await pushJsonBlobOrder(localOrder);
+    const cloudResult = await pushJsonBlobOrder(localOrder);
+    finalOrder = cloudResult.order;
+    synced = cloudResult.synced;
+    syncError = cloudResult.error;
   }
 
   sendTelegramOrderNotification(finalOrder).catch(() => {});
 
-  return finalOrder;
+  return { order: finalOrder, synced, error: syncError };
+};
+
+export const retryOrderSync = async (order) => {
+  if (!order) return { order: null, synced: false, error: 'Заказ не найден' };
+  const result = await pushJsonBlobOrder(order);
+  if (result.synced) {
+    notify('ahk_orders_updated', { order: result.order });
+  }
+  return result;
 };
 
 export const fetchCloudOrders = async () => {
@@ -428,7 +439,13 @@ export const fetchCloudOrderById = async (orderId) => {
   } else {
     const { orders: jsonBlobOrders, fromCloud } = await fetchJsonBlobOrders();
     const found = jsonBlobOrders.find((o) => String(o.id) === String(orderId)) || null;
-    return { order: found, deleted: fromCloud && !found, fromCloud };
+    const localMatch = getStoredOrders().find((o) => String(o.id) === String(orderId)) || null;
+    const isLocalUnsynced = Boolean(localMatch && (localMatch.synced === false || localMatch._pendingSync === true));
+    return {
+      order: found || localMatch,
+      deleted: fromCloud && !found && !isLocalUnsynced,
+      fromCloud
+    };
   }
 
   const localFound = getStoredOrders().find((o) => String(o.id) === String(orderId)) || null;

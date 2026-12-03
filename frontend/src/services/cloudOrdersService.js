@@ -2,7 +2,35 @@ import { CLOUD_ORDERS_URL, isCloudOrdersConfigured } from '../config/api';
 
 const ORDERS_CACHE_KEY = 'ahk_orders';
 const LEGACY_ORDERS_KEY = 'ahk_orders_db';
+const DELETED_IDS_KEY = 'ahk_deleted_order_ids';
 const CLOUD_OBJECT_NAME = 'ahk_factory_orders';
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 600;
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isUnsynced = (order) =>
+  Boolean(order && (order.synced === false || order._pendingSync === true));
+
+const readDeletedOrderIds = () => {
+  try {
+    const raw = localStorage.getItem(DELETED_IDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return new Set(parsed.map(String));
+    }
+  } catch {}
+  return new Set();
+};
+
+const addDeletedOrderId = (orderId) => {
+  try {
+    const current = readDeletedOrderIds();
+    current.add(String(orderId));
+    const arr = Array.from(current).slice(-200);
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(arr));
+  } catch {}
+};
 
 const readLocalOrders = () => {
   try {
@@ -32,7 +60,7 @@ const writeLocalOrders = (orders) => {
 
 const sanitizeOrderForCloud = (order) => {
   if (!order) return order;
-  const clean = { ...order };
+  const clean = { ...order, synced: true };
   delete clean._pendingSync;
   if (Array.isArray(clean.items)) {
     clean.items = clean.items.map((item) => ({
@@ -53,12 +81,12 @@ const extractOrdersArray = (payload) => {
   return [];
 };
 
-const mergeOrdersWithoutDuplicates = (cloudOrders, localOrders) => {
+const mergeOrdersWithoutDuplicates = (cloudOrders, localUnsyncedOrders) => {
   const seen = new Set();
   const merged = [];
 
-  for (const order of localOrders || []) {
-    if (order && order._pendingSync && order.id !== undefined) {
+  for (const order of localUnsyncedOrders || []) {
+    if (order && order.id !== undefined) {
       const key = String(order.id);
       if (!seen.has(key)) {
         seen.add(key);
@@ -72,7 +100,7 @@ const mergeOrdersWithoutDuplicates = (cloudOrders, localOrders) => {
       const key = String(order.id);
       if (!seen.has(key)) {
         seen.add(key);
-        merged.push({ ...order, _pendingSync: false });
+        merged.push({ ...order, synced: true, _pendingSync: false });
       }
     }
   }
@@ -82,7 +110,8 @@ const mergeOrdersWithoutDuplicates = (cloudOrders, localOrders) => {
 
 const getLatestCloudOrders = async () => {
   const res = await fetch(`${CLOUD_ORDERS_URL}?_t=${Date.now()}`, {
-    method: 'GET'
+    method: 'GET',
+    cache: 'no-store'
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
@@ -93,21 +122,30 @@ const getLatestCloudOrders = async () => {
 
 const putCloudOrders = async (ordersList) => {
   const cleanList = ordersList.map(sanitizeOrderForCloud);
+  const bodyStr = JSON.stringify({
+    name: CLOUD_OBJECT_NAME,
+    data: { orders: cleanList }
+  });
+  const canKeepAlive = bodyStr.length < 60000;
+
   const res = await fetch(CLOUD_ORDERS_URL, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      name: CLOUD_OBJECT_NAME,
-      data: { orders: cleanList }
-    })
+    cache: 'no-store',
+    keepalive: canKeepAlive,
+    body: bodyStr
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
   const json = await res.json();
-  return extractOrdersArray(json);
+  return extractOrdersArray(json).map((o) => ({
+    ...o,
+    synced: true,
+    _pendingSync: false
+  }));
 };
 
 export const fetchCloudOrders = async () => {
@@ -116,17 +154,40 @@ export const fetchCloudOrders = async () => {
     return { orders: localOrders, fromCloud: false };
   }
 
+  const deletedIds = readDeletedOrderIds();
+
   try {
     const cloudList = await getLatestCloudOrders();
-    const pendingLocal = localOrders.filter((o) => o && o._pendingSync);
-    const merged = mergeOrdersWithoutDuplicates(cloudList, pendingLocal);
+    const freshLocalOrders = readLocalOrders();
+    const cloudIds = new Set(cloudList.map((o) => String(o.id)));
 
-    if (pendingLocal.length > 0) {
-      try {
-        const syncedList = await putCloudOrders(merged);
-        writeLocalOrders(syncedList);
-        return { orders: syncedList, fromCloud: true };
-      } catch {}
+    const unsyncedLocal = freshLocalOrders.filter(
+      (o) =>
+        isUnsynced(o) &&
+        !deletedIds.has(String(o.id)) &&
+        !cloudIds.has(String(o.id))
+    );
+
+    const merged = mergeOrdersWithoutDuplicates(cloudList, unsyncedLocal);
+
+    if (unsyncedLocal.length > 0) {
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          const syncedList = await putCloudOrders(merged);
+          const latestLocal = readLocalOrders();
+          const syncedIds = new Set(syncedList.map((o) => String(o.id)));
+          const stillPending = latestLocal.filter(
+            (o) => isUnsynced(o) && !deletedIds.has(String(o.id)) && !syncedIds.has(String(o.id))
+          );
+          const finalMerged = mergeOrdersWithoutDuplicates(syncedList, stillPending);
+          writeLocalOrders(finalMerged);
+          return { orders: finalMerged, fromCloud: true };
+        } catch (pushErr) {
+          if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
+        }
+      }
+      writeLocalOrders(merged);
+      return { orders: merged, fromCloud: true };
     }
 
     writeLocalOrders(merged);
@@ -140,7 +201,11 @@ export const fetchCloudOrders = async () => {
 
 export const pushCloudOrder = async (newOrder) => {
   const localOrders = readLocalOrders();
-  const pendingOrder = { ...newOrder, _pendingSync: true };
+  const pendingOrder = {
+    ...newOrder,
+    synced: false,
+    _pendingSync: true
+  };
   const initialLocal = [
     pendingOrder,
     ...localOrders.filter((o) => String(o.id) !== String(newOrder.id))
@@ -148,25 +213,59 @@ export const pushCloudOrder = async (newOrder) => {
   writeLocalOrders(initialLocal);
 
   if (!isCloudOrdersConfigured()) {
-    return pendingOrder;
+    return {
+      order: pendingOrder,
+      synced: false,
+      error: 'Облачный URL не настроен'
+    };
   }
 
-  try {
-    const cloudList = await getLatestCloudOrders().catch(() => []);
-    const cleanNewOrder = sanitizeOrderForCloud(newOrder);
-    const updatedCloudOrders = [
-      cleanNewOrder,
-      ...cloudList.filter((o) => String(o.id) !== String(newOrder.id))
-    ];
+  let lastError = 'Не удалось подключиться к облачному хранилищу';
 
-    const savedList = await putCloudOrders(updatedCloudOrders);
-    writeLocalOrders(savedList);
-    return savedList.find((o) => String(o.id) === String(newOrder.id)) || cleanNewOrder;
-  } catch (err) {
-    console.warn('Cloud order PUT failed, kept in localStorage:', err);
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const cloudList = await getLatestCloudOrders();
+      const deletedIds = readDeletedOrderIds();
+      const freshLocal = readLocalOrders();
+      const cleanNewOrder = sanitizeOrderForCloud(newOrder);
+      const otherUnsynced = freshLocal.filter(
+        (o) =>
+          isUnsynced(o) &&
+          String(o.id) !== String(newOrder.id) &&
+          !deletedIds.has(String(o.id))
+      );
+
+      const updatedCloudOrders = mergeOrdersWithoutDuplicates(
+        [cleanNewOrder, ...cloudList.filter((o) => String(o.id) !== String(newOrder.id))],
+        otherUnsynced
+      );
+
+      const savedList = await putCloudOrders(updatedCloudOrders);
+      writeLocalOrders(savedList);
+
+      const confirmedOrder =
+        savedList.find((o) => String(o.id) === String(newOrder.id)) ||
+        cleanNewOrder;
+
+      return {
+        order: { ...confirmedOrder, synced: true, _pendingSync: false },
+        synced: true,
+        error: null
+      };
+    } catch (err) {
+      lastError = err?.message || 'Ошибка соединения с облаком';
+      console.warn(`Cloud order push attempt ${attempt}/${MAX_RETRIES} failed:`, lastError);
+      if (attempt < MAX_RETRIES) {
+        await delay(RETRY_DELAY_MS);
+      }
+    }
   }
 
-  return pendingOrder;
+  return {
+    order: pendingOrder,
+    synced: false,
+    error: lastError
+  };
 };
 
 export const updateCloudOrder = async (orderId, patch) => {
@@ -180,22 +279,25 @@ export const updateCloudOrder = async (orderId, patch) => {
     return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
   }
 
-  try {
-    const cloudList = await getLatestCloudOrders();
-    const updatedCloud = cloudList.map((o) =>
-      String(o.id) === String(orderId) ? { ...o, ...patch } : o
-    );
-    const savedList = await putCloudOrders(updatedCloud);
-    writeLocalOrders(savedList);
-    return savedList.find((o) => String(o.id) === String(orderId)) || null;
-  } catch (err) {
-    console.warn('Cloud update failed, applied locally:', err);
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const cloudList = await getLatestCloudOrders();
+      const updatedCloud = cloudList.map((o) =>
+        String(o.id) === String(orderId) ? { ...o, ...patch } : o
+      );
+      const savedList = await putCloudOrders(updatedCloud);
+      writeLocalOrders(savedList);
+      return savedList.find((o) => String(o.id) === String(orderId)) || null;
+    } catch (err) {
+      if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
+    }
   }
 
   return updatedLocal.find((o) => String(o.id) === String(orderId)) || null;
 };
 
 export const deleteCloudOrder = async (orderId) => {
+  addDeletedOrderId(orderId);
   const localOrders = readLocalOrders();
   const filteredLocal = localOrders.filter((o) => String(o.id) !== String(orderId));
   writeLocalOrders(filteredLocal);
@@ -204,13 +306,16 @@ export const deleteCloudOrder = async (orderId) => {
     return true;
   }
 
-  try {
-    const cloudList = await getLatestCloudOrders();
-    const filteredCloud = cloudList.filter((o) => String(o.id) !== String(orderId));
-    const savedList = await putCloudOrders(filteredCloud);
-    writeLocalOrders(savedList);
-  } catch (err) {
-    console.warn('Cloud delete failed, deleted locally:', err);
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const cloudList = await getLatestCloudOrders();
+      const filteredCloud = cloudList.filter((o) => String(o.id) !== String(orderId));
+      const savedList = await putCloudOrders(filteredCloud);
+      writeLocalOrders(savedList);
+      return true;
+    } catch (err) {
+      if (attempt < MAX_RETRIES) await delay(RETRY_DELAY_MS);
+    }
   }
 
   return true;
