@@ -1,5 +1,10 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
+export const JSONBLOB_API_BASE = 'https://jsonblob.com/api/jsonBlob';
+export const JSONBLOB_URL = (
+  import.meta.env.VITE_JSONBLOB_URL || ''
+).replace(/\/+$/, '');
+
 export const SUPABASE_URL = (
   import.meta.env.VITE_SUPABASE_URL || '[ВСТАВЬ_SUPABASE_URL]'
 ).replace(/\/+$/, '');
@@ -9,6 +14,9 @@ export const SUPABASE_ANON_KEY =
 
 export const TELEGRAM_BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
 export const TELEGRAM_CHAT_ID = import.meta.env.VITE_TELEGRAM_CHAT_ID || '';
+
+export const isJsonBlobConfigured = () =>
+  Boolean(JSONBLOB_URL) && JSONBLOB_URL.startsWith('https://jsonblob.com/api/jsonBlob/');
 
 export const isSupabaseConfigured = () =>
   Boolean(SUPABASE_URL) &&

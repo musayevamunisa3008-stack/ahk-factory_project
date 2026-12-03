@@ -7,6 +7,12 @@ import {
   isTelegramConfigured,
   getSupabaseHeaders
 } from '../config/api';
+import {
+  fetchCloudOrders as fetchJsonBlobOrders,
+  pushCloudOrder as pushJsonBlobOrder,
+  updateCloudOrder as updateJsonBlobOrder,
+  deleteCloudOrder as deleteJsonBlobOrder
+} from './cloudOrdersService';
 
 const STORAGE_KEYS = {
   PRODUCTS: 'ahk_products_db',
@@ -346,6 +352,8 @@ export const saveOrder = async (orderData, user) => {
       );
       writeOrdersCache(cached);
     }
+  } else {
+    finalOrder = await pushJsonBlobOrder(localOrder);
   }
 
   sendTelegramOrderNotification(finalOrder).catch(() => {});
@@ -357,7 +365,7 @@ export const fetchCloudOrders = async () => {
   const localOrders = getStoredOrders();
 
   if (!isSupabaseConfigured()) {
-    return { orders: localOrders, fromCloud: false };
+    return await fetchJsonBlobOrders();
   }
 
   try {
@@ -417,6 +425,10 @@ export const fetchCloudOrderById = async (orderId) => {
     } catch (err) {
       console.warn('Supabase single order fetch failed:', err);
     }
+  } else {
+    const { orders: jsonBlobOrders, fromCloud } = await fetchJsonBlobOrders();
+    const found = jsonBlobOrders.find((o) => String(o.id) === String(orderId)) || null;
+    return { order: found, deleted: fromCloud && !found, fromCloud };
   }
 
   const localFound = getStoredOrders().find((o) => String(o.id) === String(orderId)) || null;
@@ -465,6 +477,8 @@ export const updateOrderStatusInCloud = async (orderId, newStatus) => {
     } catch (err) {
       console.warn('Supabase status update failed:', err);
     }
+  } else {
+    await updateJsonBlobOrder(orderId, { status: newStatus });
   }
 
   return updatedOrder;
@@ -502,6 +516,8 @@ export const updateOrderLogisticsInCloud = async (orderId, notes) => {
     } catch (err) {
       console.warn('Supabase logistics update failed:', err);
     }
+  } else {
+    await updateJsonBlobOrder(orderId, { logistics_notes: notes });
   }
 
   return updatedOrder;
@@ -542,6 +558,8 @@ export const deleteOrderInCloud = async (orderId) => {
     } catch (err) {
       console.warn('Supabase delete order failed:', err);
     }
+  } else {
+    await deleteJsonBlobOrder(orderId);
   }
 
   return true;
