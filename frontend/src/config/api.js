@@ -1,7 +1,32 @@
-// Centralized API and Asset configuration
-// Supports local development (with Vite proxy) and production deployment (Render/Railway/GitHub Pages)
-
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+export const SUPABASE_URL = (
+  import.meta.env.VITE_SUPABASE_URL || '[ВСТАВЬ_SUPABASE_URL]'
+).replace(/\/+$/, '');
+
+export const SUPABASE_ANON_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY || '[ВСТАВЬ_SUPABASE_ANON_KEY]';
+
+export const TELEGRAM_BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
+export const TELEGRAM_CHAT_ID = import.meta.env.VITE_TELEGRAM_CHAT_ID || '';
+
+export const isSupabaseConfigured = () =>
+  Boolean(SUPABASE_URL) &&
+  Boolean(SUPABASE_ANON_KEY) &&
+  SUPABASE_URL.startsWith('http') &&
+  !SUPABASE_URL.includes('[ВСТАВЬ_') &&
+  !SUPABASE_ANON_KEY.includes('[ВСТАВЬ_');
+
+export const isTelegramConfigured = () =>
+  Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_BOT_TOKEN.trim()) &&
+  Boolean(TELEGRAM_CHAT_ID && String(TELEGRAM_CHAT_ID).trim());
+
+export const getSupabaseHeaders = (extra = {}) => ({
+  'Content-Type': 'application/json',
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  ...extra
+});
 
 export const getApiUrl = (endpoint = '') => {
   if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
@@ -17,7 +42,6 @@ export const resolveAssetUrl = (path = '') => {
     return path;
   }
   const base = import.meta.env.BASE_URL || '/';
-  // If path already starts with base, return as-is (idempotent)
   if (base !== '/' && (path.startsWith(base) || path.startsWith(base.replace(/\/$/, '')))) {
     return path;
   }
@@ -36,13 +60,13 @@ export const safeParseResponse = async (res) => {
     if (!text || !text.trim()) {
       if (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) {
         return {
-          error: `Бэкенд-сервер на http://localhost:5000 не запущен (HTTP ${res.status}). Запустите бэкенд в отдельном терминале: cd backend && npm start`
+          error: `Сервер недоступен (HTTP ${res.status})`
         };
       }
       return { error: res.ok ? null : `Сервер вернул пустой ответ (HTTP ${res.status})` };
     }
     return JSON.parse(text);
   } catch (err) {
-    return { error: `Ошибка ответа сервера (HTTP ${res.status}). Убедитесь, что бэкенд запущен.` };
+    return { error: `Ошибка ответа сервера (HTTP ${res.status})` };
   }
 };

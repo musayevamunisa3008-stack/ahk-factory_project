@@ -23,10 +23,11 @@ export const CartProvider = ({ children }) => {
   }, [cart]);
 
   const showToast = (message, type = 'success') => {
-    setToastMessage({ message, type, id: Date.now() });
+    const id = Date.now();
+    setToastMessage({ message, type, id });
     setTimeout(() => {
-      setToastMessage(prev => (prev?.id === prev?.id ? null : prev));
-    }, 3200);
+      setToastMessage(prev => (prev?.id === id ? null : prev));
+    }, 3400);
   };
 
   const addToCart = (product, qty = 1, customization = null) => {

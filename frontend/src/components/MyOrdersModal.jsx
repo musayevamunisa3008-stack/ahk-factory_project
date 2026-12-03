@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
-import { getApiUrl, resolveAssetUrl } from '../config/api';
-import { getStoredUserOrders, getStoredOrders } from '../services/storageService';
+import { resolveAssetUrl } from '../config/api';
+import { fetchCloudOrders, filterUserOrders, getStoredUserOrders } from '../services/storageService';
 import { X, Package, Truck, Sparkles, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 export const MyOrdersModal = ({ isOpen, onClose }) => {
@@ -29,67 +29,40 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchOrders = async (showLoadingSpinner = false) => {
-    // 1. Instantly read from storageService
-    const localOrders = getStoredUserOrders(user);
-    if (Array.isArray(localOrders) && localOrders.length > 0) {
-      setOrders(localOrders);
+    const cachedOrders = getStoredUserOrders(user);
+    if (cachedOrders.length > 0) {
+      setOrders(cachedOrders);
       setLoading(false);
     } else if (showLoadingSpinner && orders.length === 0) {
       setLoading(true);
     }
 
     try {
-      const res = await fetch(getApiUrl('/api/orders'), {
-        headers: getAuthHeaders()
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setOrders(data);
-          if (user?.id) {
-            localStorage.setItem(`ahk_user_orders_${user.id}`, JSON.stringify(data));
-          }
-          return;
-        }
-      } else {
-        const fallbackRes = await fetch(getApiUrl('/api/orders/my'), {
-          headers: getAuthHeaders()
-        });
-        if (fallbackRes.ok) {
-          const data = await fallbackRes.json();
-          if (Array.isArray(data)) {
-            setOrders(data);
-            if (user?.id) {
-              localStorage.setItem(`ahk_user_orders_${user.id}`, JSON.stringify(data));
-            }
-            return;
-          }
-        }
+      const { orders: allOrders } = await fetchCloudOrders();
+      const userOrders = filterUserOrders(allOrders, user);
+      setOrders(userOrders);
+      if (user?.id) {
+        localStorage.setItem(`ahk_user_orders_${user.id}`, JSON.stringify(userOrders));
       }
     } catch (e) {
-      // Backend unavailable, fallback to local storage
+      if (user?.id) {
+        try {
+          const saved = localStorage.getItem(`ahk_user_orders_${user.id}`);
+          if (saved) setOrders(JSON.parse(saved));
+        } catch {}
+      }
     } finally {
       setLoading(false);
       setIsRefreshing(false);
     }
-
-    if (user?.id) {
-      try {
-        const saved = localStorage.getItem(`ahk_user_orders_${user.id}`);
-        if (saved) {
-          setOrders(JSON.parse(saved));
-        }
-      } catch (e) {}
-    }
   };
 
-  // Live-опрос списка заказов и мгновенная реакция на события админки
   useEffect(() => {
     if (!isOpen) return;
     fetchOrders(true);
     const interval = setInterval(() => {
       fetchOrders(false);
-    }, 2000);
+    }, 10000);
 
     const onUpdate = () => fetchOrders(false);
     window.addEventListener('ahk_orders_updated', onUpdate);

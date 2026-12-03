@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
-import { getStoredOrders, createStoredOrder } from '../services/storageService';
+import { getStoredOrders, saveOrder, fetchCloudOrderById } from '../services/storageService';
 import confetti from 'canvas-confetti';
 import {
   ShoppingBag,
@@ -139,57 +139,44 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
     let isSubscribed = true;
 
     const syncStatus = async () => {
-      // 1. Проверяем локальную базу данных
-      const storedOrders = getStoredOrders();
-      if (Array.isArray(storedOrders)) {
-        const localFound = storedOrders.find(o => String(o.id) === String(completedOrder.id));
-        if (!localFound) {
-          dismissCompletedOrder();
-          return;
-        }
-        if (localFound.status && localFound.status !== completedOrder.status) {
+      const { order: cloudOrLocalOrder, deleted, fromCloud } = await fetchCloudOrderById(completedOrder.id);
+      if (!isSubscribed) return;
+
+      if (deleted && fromCloud) {
+        dismissCompletedOrder();
+        return;
+      }
+
+      if (cloudOrLocalOrder) {
+        if (cloudOrLocalOrder.status && cloudOrLocalOrder.status !== completedOrder.status) {
           setCompletedOrder(prev => {
-            const updated = { ...prev, ...localFound };
+            const updated = { ...prev, ...cloudOrLocalOrder };
             try {
               localStorage.setItem('ahk_active_completed_order', JSON.stringify(updated));
             } catch (e) {}
             return updated;
           });
-          return;
         }
+        return;
       }
 
-      // 2. Резервная сетевая проверка при наличии бэкенда
-      try {
-        const res = await fetch(getApiUrl('/api/orders'), {
-          headers: getAuthHeaders()
+      const storedOrders = getStoredOrders();
+      const localFound = storedOrders.find(o => String(o.id) === String(completedOrder.id));
+      if (!localFound) {
+        dismissCompletedOrder();
+      } else if (localFound.status && localFound.status !== completedOrder.status) {
+        setCompletedOrder(prev => {
+          const updated = { ...prev, ...localFound };
+          try {
+            localStorage.setItem('ahk_active_completed_order', JSON.stringify(updated));
+          } catch (e) {}
+          return updated;
         });
-
-        if (res.ok && isSubscribed) {
-          const ordersList = await res.json();
-          if (Array.isArray(ordersList)) {
-            const found = ordersList.find(o => String(o.id) === String(completedOrder.id));
-            if (!found) {
-              dismissCompletedOrder();
-              return;
-            }
-            if (found.status && found.status !== completedOrder.status) {
-              setCompletedOrder(prev => {
-                const updated = { ...prev, ...found };
-                try {
-                  localStorage.setItem('ahk_active_completed_order', JSON.stringify(updated));
-                } catch (e) {}
-                return updated;
-              });
-            }
-            return;
-          }
-        }
-      } catch (e) {}
+      }
     };
 
     syncStatus();
-    const interval = setInterval(syncStatus, 2000);
+    const interval = setInterval(syncStatus, 10000);
     const onOrdersUpdated = () => syncStatus();
     window.addEventListener('ahk_orders_updated', onOrdersUpdated);
 
@@ -234,31 +221,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
         total_price: finalPrice
       };
 
-      let finalOrder = null;
-
-      try {
-        const res = await fetch(getApiUrl('/api/orders'), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeaders()
-          },
-          body: JSON.stringify(orderPayload)
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.order) {
-            finalOrder = data.order;
-          }
-        }
-      } catch (networkErr) {
-        // Fall back to offline local storage
-      }
-
-      if (!finalOrder) {
-        finalOrder = createStoredOrder(orderPayload, user);
-      }
+      const finalOrder = await saveOrder(orderPayload, user);
 
       // Mark promo code as used permanently for this user
       if (promoApplied) {

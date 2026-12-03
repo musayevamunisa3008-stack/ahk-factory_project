@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
 import {
   getStoredOrders,
-  updateStoredOrderStatus,
-  updateStoredOrderLogistics,
-  deleteStoredOrder,
+  fetchCloudOrders,
+  updateOrderStatusInCloud,
+  updateOrderLogisticsInCloud,
+  deleteOrderInCloud,
   getStoredProducts,
   addStoredProduct,
   updateStoredProduct,
@@ -64,8 +66,10 @@ const PRESET_IMAGES = [
 
 export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => {
   const { isAdmin: authContextIsAdmin, loginAdmin, logoutAdmin, getAdminHeaders } = useAuth();
+  const { showToast } = useCart();
   const { t } = useLanguage();
   const { formatPrice } = useCurrency();
+  const knownOrderIdsRef = useRef(null);
 
   // Hardcoded Admin Master Password
   const ADMIN_MASTER_PASSWORD = 'Ahk123';
@@ -196,40 +200,31 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       const onOrdersUpdated = () => {
         const local = getStoredOrders();
         setOrders(local);
-        setStats(getComputedAdminStats());
+        setStats(getComputedAdminStats(local));
       };
       window.addEventListener('ahk_orders_updated', onOrdersUpdated);
 
-      // Auto-poll orders and stats every 2.5 seconds for cross-device & local synchronization
-      const interval = setInterval(() => {
-        const local = getStoredOrders();
-        if (Array.isArray(local)) {
-          setOrders(prev => (prev.length !== local.length ? local : prev));
-          setStats(getComputedAdminStats());
+      const interval = setInterval(async () => {
+        const { orders: latestOrders } = await fetchCloudOrders();
+        if (Array.isArray(latestOrders)) {
+          if (knownOrderIdsRef.current !== null) {
+            const newlyArrived = latestOrders.filter(
+              (o) => !knownOrderIdsRef.current.has(String(o.id))
+            );
+            if (newlyArrived.length > 0 && showToast) {
+              const msg =
+                newlyArrived.length === 1
+                  ? `Новый заказ #${newlyArrived[0].id} (${newlyArrived[0].user_name || 'Покупатель'})`
+                  : `Поступило новых заказов: ${newlyArrived.length}`;
+              showToast(msg, 'success');
+            }
+          }
+          knownOrderIdsRef.current = new Set(latestOrders.map((o) => String(o.id)));
+          setOrders(latestOrders);
+          setStats(getComputedAdminStats(latestOrders));
         }
+      }, 10000);
 
-        const headers = {
-          ...getAdminHeaders(),
-          'X-Admin-Key': ADMIN_MASTER_PASSWORD
-        };
-        fetch(getApiUrl('/api/admin/orders'), { headers })
-          .then(res => res.ok ? res.json() : fetch(getApiUrl('/api/orders'), { headers }).then(r => r.ok ? r.json() : null))
-          .then(data => {
-            if (Array.isArray(data) && data.length > 0) {
-              setOrders(data);
-            }
-          })
-          .catch(() => {});
-
-        fetch(getApiUrl('/api/admin/stats'), { headers })
-          .then(res => res.ok ? res.json() : null)
-          .then(statsData => {
-            if (statsData) {
-              setStats(statsData);
-            }
-          })
-          .catch(() => {});
-      }, 2500);
       return () => {
         clearInterval(interval);
         window.removeEventListener('ahk_orders_updated', onOrdersUpdated);
@@ -338,73 +333,38 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
 
   const loadAdminData = async () => {
     setLoadingData(true);
-    // 1. Instantly load local data
     const localOrders = getStoredOrders();
-    const localStats = getComputedAdminStats();
     const localUsers = getStoredUsers();
     const localProducts = getStoredProducts();
 
-    if (Array.isArray(localOrders)) {
-      setOrders(localOrders);
+    const applyOrdersState = (ordersList) => {
+      if (!Array.isArray(ordersList)) return;
+      if (knownOrderIdsRef.current === null) {
+        knownOrderIdsRef.current = new Set(ordersList.map((o) => String(o.id)));
+      } else {
+        ordersList.forEach((o) => knownOrderIdsRef.current.add(String(o.id)));
+      }
+      setOrders(ordersList);
       const initialStatuses = {};
       const initialLogistics = {};
-      localOrders.forEach(o => {
+      ordersList.forEach((o) => {
         initialStatuses[o.id] = o.status;
         initialLogistics[o.id] = o.logistics_notes || '';
       });
       setEditingStatuses(initialStatuses);
       setLogisticsNotesState(initialLogistics);
-    }
-    setStats(localStats);
+      setStats(getComputedAdminStats(ordersList));
+    };
+
+    applyOrdersState(localOrders);
     setCustomers(localUsers);
     if (Array.isArray(localProducts) && localProducts.length > 0) {
       setAdminProducts(localProducts);
     }
 
     try {
-      const headers = {
-        ...getAdminHeaders(),
-        'X-Admin-Key': ADMIN_MASTER_PASSWORD
-      };
-
-      // 1. Загрузка списка всех заказов
-      let ordersRes = await fetch(getApiUrl('/api/admin/orders'), { headers });
-
-      // Если вернулся 401 или 403 — пробуем единый эндпоинт /api/orders
-      if (!ordersRes.ok) {
-        ordersRes = await fetch(getApiUrl('/api/orders'), { headers });
-      }
-
-      if (ordersRes.ok) {
-        const ordersData = await ordersRes.json();
-        if (Array.isArray(ordersData) && ordersData.length > 0) {
-          setOrders(ordersData);
-
-          // Инициализируем локальные стейты редактирования
-          const initialStatuses = {};
-          const initialLogistics = {};
-          ordersData.forEach(o => {
-            initialStatuses[o.id] = o.status;
-            initialLogistics[o.id] = o.logistics_notes || '';
-          });
-          setEditingStatuses(initialStatuses);
-          setLogisticsNotesState(initialLogistics);
-        }
-      }
-
-      // 2. Fetch Stats
-      const statsRes = await fetch(getApiUrl('/api/admin/stats'), { headers });
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats(statsData);
-      }
-
-      // 3. Fetch Customers
-      const usersRes = await fetch(getApiUrl('/api/admin/users'), { headers });
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setCustomers(usersData);
-      }
+      const { orders: cloudOrLocalOrders } = await fetchCloudOrders();
+      applyOrdersState(cloudOrLocalOrders);
     } catch (e) {
       // Offline mode active
     } finally {
@@ -522,31 +482,22 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     if (logoutAdmin) logoutAdmin();
   };
 
-  // Save Order Status to LocalStorage & Backend
+  // Save Order Status to Supabase & LocalStorage
   const handleSaveOrderStatus = async (orderId) => {
     const targetStatus = editingStatuses[orderId];
     if (!targetStatus) return;
 
     setStatusSavingId(orderId);
     try {
-      // 1. Update in local storage database immediately
-      updateStoredOrderStatus(orderId, targetStatus);
-      setOrders(prev =>
-        prev.map(o => (o.id === orderId ? { ...o, status: targetStatus } : o))
-      );
-      setStats(getComputedAdminStats());
+      await updateOrderStatusInCloud(orderId, targetStatus);
+      setOrders(prev => {
+        const next = prev.map(o => (o.id === orderId ? { ...o, status: targetStatus } : o));
+        setStats(getComputedAdminStats(next));
+        return next;
+      });
       setStatusSuccessId(orderId);
       setTimeout(() => setStatusSuccessId(null), 3000);
-
-      // 2. Sync with backend if available
-      await fetch(getApiUrl(`/api/admin/orders/${orderId}`), {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAdminHeaders()
-        },
-        body: JSON.stringify({ status: targetStatus })
-      }).catch(() => {});
+      if (showToast) showToast(`Статус заказа #${orderId} обновлён: ${targetStatus}`, 'success');
     } catch (e) {
       console.error('Failed to update status:', e);
     } finally {
@@ -561,17 +512,17 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const handleExecuteDelete = async (orderId) => {
     setDeletingOrderId(orderId);
     try {
-      // 1. Delete in local storage database immediately
-      deleteStoredOrder(orderId);
-      setOrders(prev => prev.filter(o => o.id !== orderId));
+      await deleteOrderInCloud(orderId);
+      if (knownOrderIdsRef.current) {
+        knownOrderIdsRef.current.delete(String(orderId));
+      }
+      setOrders(prev => {
+        const next = prev.filter(o => o.id !== orderId);
+        setStats(getComputedAdminStats(next));
+        return next;
+      });
       setConfirmDeleteId(null);
-      setStats(getComputedAdminStats());
-
-      // 2. Sync with backend if available
-      await fetch(getApiUrl(`/api/orders/${orderId}`), {
-        method: 'DELETE',
-        headers: getAdminHeaders()
-      }).catch(() => {});
+      if (showToast) showToast(`Заказ #${orderId} удалён`, 'info');
     } catch (e) {
       console.error('Failed to delete order:', e);
     } finally {
@@ -579,29 +530,18 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Save Logistics Notes to LocalStorage & Backend
+  // Save Logistics Notes to Supabase & LocalStorage
   const handleSaveLogisticsNotes = async (orderId) => {
     const notes = logisticsNotesState[orderId] || '';
     setLogisticsSavingId(orderId);
 
     try {
-      // 1. Update local storage database immediately
-      updateStoredOrderLogistics(orderId, notes);
+      await updateOrderLogisticsInCloud(orderId, notes);
       setOrders(prev =>
         prev.map(o => (o.id === orderId ? { ...o, logistics_notes: notes } : o))
       );
       setLogisticsSuccessId(orderId);
       setTimeout(() => setLogisticsSuccessId(null), 3000);
-
-      // 2. Sync with backend if available
-      await fetch(getApiUrl(`/api/admin/orders/${orderId}`), {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAdminHeaders()
-        },
-        body: JSON.stringify({ logistics_notes: notes })
-      }).catch(() => {});
     } catch (e) {
       console.error('Failed to update logistics notes:', e);
     } finally {
