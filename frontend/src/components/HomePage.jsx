@@ -3,6 +3,7 @@ import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { resolveAssetUrl } from '../config/api';
+import { FavoriteButton } from './FavoriteButton';
 import {
   ArrowRight,
   Sparkles,
@@ -13,7 +14,7 @@ import {
   ShoppingBag
 } from 'lucide-react';
 
-export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, products = [] }) => {
+export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, onOpenProduct, products = [] }) => {
   const { addToCart } = useCart();
   const { t, tProduct } = useLanguage();
   const { formatPrice } = useCurrency();
@@ -434,13 +435,15 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
           <div className="grid-catalog">
             {featuredProducts.map((rawP) => {
               const p = tProduct(rawP);
+              const handleOpen = () => (onOpenProduct ? onOpenProduct(rawP) : onQuickView(rawP));
               return (
                 <div key={rawP.id} className="glass-card product-card">
                   <div className="product-card-img-wrap">
+                    <FavoriteButton product={rawP} />
                     <img
                       src={resolveAssetUrl(p.image_url)}
                       alt={p.title}
-                      onClick={() => onQuickView(rawP)}
+                      onClick={handleOpen}
                       onError={(e) => {
                         e.currentTarget.onerror = null;
                         e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
@@ -462,7 +465,7 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '4px',
-                        maxWidth: 'calc(100% - 16px)'
+                        maxWidth: 'calc(100% - 54px)'
                       }}
                     >
                       {p.badge && (
@@ -517,7 +520,7 @@ export const HomePage = ({ setActivePage, setSelectedCategory, onQuickView, prod
                       <div className="product-card-meta">
                         {p.category} • {p.dimensions}
                       </div>
-                      <h3 className="product-card-title">{p.title}</h3>
+                      <h3 className="product-card-title" onClick={handleOpen} style={{ cursor: 'pointer' }}>{p.title}</h3>
                       <p className="product-card-material">{p.material}</p>
                     </div>
 

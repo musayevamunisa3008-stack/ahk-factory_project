@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
-import { Home, LayoutGrid, ShoppingBag, Package, User, LogOut, Shield, X } from 'lucide-react';
+import { Home, LayoutGrid, ShoppingBag, Heart, Package, User, LogOut, Shield, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
 const BOTTOM_LABELS = {
-  ru: { home: 'Главная', catalog: 'Каталог', cart: 'Корзина', orders: 'Заказы', profile: 'Профиль', account: 'Личный кабинет' },
-  uz: { home: 'Bosh sahifa', catalog: 'Katalog', cart: 'Savat', orders: 'Buyurtma', profile: 'Profil', account: 'Shaxsiy kabinet' },
-  en: { home: 'Home', catalog: 'Catalog', cart: 'Cart', orders: 'Orders', profile: 'Profile', account: 'Account' },
-  tr: { home: 'Ana sayfa', catalog: 'Katalog', cart: 'Sepet', orders: 'Sipariş', profile: 'Profil', account: 'Hesabım' }
+  ru: { home: 'Главная', catalog: 'Каталог', cart: 'Корзина', favorites: 'Избранное', orders: 'Заказы', profile: 'Профиль', account: 'Личный кабинет' },
+  uz: { home: 'Bosh sahifa', catalog: 'Katalog', cart: 'Savat', favorites: 'Sevimlilar', orders: 'Buyurtma', profile: 'Profil', account: 'Shaxsiy kabinet' },
+  en: { home: 'Home', catalog: 'Catalog', cart: 'Cart', favorites: 'Favorites', orders: 'Orders', profile: 'Profile', account: 'Account' },
+  tr: { home: 'Ana sayfa', catalog: 'Katalog', cart: 'Sepet', favorites: 'Favoriler', orders: 'Sipariş', profile: 'Profil', account: 'Hesabım' }
 };
 
 export const BottomNav = ({ activePage, setActivePage, openMyOrders }) => {
   const { cartCount } = useCart();
+  const { favoritesCount } = useFavorites();
   const { user, isLoggedIn, openAuthModal, logout } = useAuth();
   const { lang, t } = useLanguage();
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
@@ -109,9 +111,45 @@ export const BottomNav = ({ activePage, setActivePage, openMyOrders }) => {
           <span style={labelStyle(activePage === 'cart')}>{labels.cart}</span>
         </button>
 
-        <button onClick={handleOrdersClick} style={itemStyle(false)}>
-          <Package size={20} strokeWidth={1.9} />
-          <span style={labelStyle(false)}>{labels.orders}</span>
+        <button
+          onClick={() => {
+            setProfileSheetOpen(false);
+            setActivePage('favorites');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          style={{ ...itemStyle(activePage === 'favorites'), position: 'relative' }}
+        >
+          <Heart
+            size={20}
+            strokeWidth={activePage === 'favorites' ? 2.3 : 1.9}
+            fill={activePage === 'favorites' || favoritesCount > 0 ? '#EF4444' : 'none'}
+            color={activePage === 'favorites' || favoritesCount > 0 ? '#EF4444' : 'currentColor'}
+          />
+          {favoritesCount > 0 && (
+            <span
+              style={{
+                position: 'absolute',
+                top: '5px',
+                right: 'calc(50% - 17px)',
+                minWidth: '16px',
+                height: '16px',
+                padding: '0 4px',
+                borderRadius: '999px',
+                background: '#EF4444',
+                color: '#FFFFFF',
+                fontSize: '10px',
+                fontWeight: '700',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                lineHeight: 1,
+                border: '1.5px solid var(--bg-surface-strong, #111216)'
+              }}
+            >
+              {favoritesCount > 99 ? '99+' : favoritesCount}
+            </span>
+          )}
+          <span style={labelStyle(activePage === 'favorites')}>{labels.favorites}</span>
         </button>
 
         <button onClick={handleProfileClick} style={itemStyle(profileSheetOpen || activePage === 'admin')}>

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useDeviceMode } from '../context/DeviceModeContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   ShoppingBag,
+  Heart,
   User,
   Shield,
   LogOut,
@@ -22,6 +24,7 @@ import {
 export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
   const { user, isLoggedIn, logout, openAuthModal } = useAuth();
   const { cartCount, totalAmount } = useCart();
+  const { favoritesCount } = useFavorites();
   const { lang, changeLanguage, t } = useLanguage();
   const { currency, setCurrency, formatPrice } = useCurrency();
   const { isMobile, toggleDeviceMode } = useDeviceMode();
@@ -379,6 +382,58 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
             }}
           >
             {isDark ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+
+          {/* Desktop Favorites Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setActivePage('favorites');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="desktop-only"
+            title={t('nav_favorites')}
+            aria-label={t('nav_favorites')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 11px',
+              borderRadius: 'var(--radius-md)',
+              background: activePage === 'favorites' ? 'rgba(239, 68, 68, 0.14)' : 'var(--bg-surface-subtle)',
+              border: `1px solid ${activePage === 'favorites' ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-subtle)'}`,
+              color: activePage === 'favorites' ? '#EF4444' : 'var(--text-primary)',
+              cursor: 'pointer',
+              position: 'relative',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
+            }}
+          >
+            <Heart
+              size={18}
+              fill={favoritesCount > 0 ? '#EF4444' : 'none'}
+              color={favoritesCount > 0 || activePage === 'favorites' ? '#EF4444' : 'var(--text-primary)'}
+            />
+            {favoritesCount > 0 && (
+              <span
+                style={{
+                  minWidth: '18px',
+                  height: '18px',
+                  padding: '0 5px',
+                  borderRadius: '999px',
+                  background: '#EF4444',
+                  color: '#FFFFFF',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  lineHeight: 1
+                }}
+              >
+                {favoritesCount}
+              </span>
+            )}
           </button>
 
           {/* Desktop Cart Button */}

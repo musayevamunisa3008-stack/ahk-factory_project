@@ -5,11 +5,14 @@ import { LanguageProvider } from './context/LanguageContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { FavoritesProvider } from './context/FavoritesContext';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { CatalogPage } from './components/CatalogPage';
+import { FavoritesPage } from './components/FavoritesPage';
+import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartCheckoutPage } from './components/CartCheckoutPage';
 import { AdminPage } from './components/AdminPage';
 import { AuthModal } from './components/AuthModal';
@@ -36,7 +39,18 @@ export function AppContent() {
   const [selectedCategory, setSelectedCategory] = useState('все');
   const [products, setProducts] = useState(() => mapProductImages(INITIAL_PRODUCTS));
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const [myOrdersOpen, setMyOrdersOpen] = useState(false);
+
+  const openProductDetail = (product) => {
+    setSelectedProduct(product);
+    setActivePage('product');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const activeProduct = selectedProduct
+    ? products.find((p) => String(p.id) === String(selectedProduct.id)) || selectedProduct
+    : null;
 
   const fetchProducts = async () => {
     try {
@@ -93,6 +107,7 @@ export function AppContent() {
               setActivePage={setActivePage}
               setSelectedCategory={setSelectedCategory}
               onQuickView={(p) => setQuickViewProduct(p)}
+              onOpenProduct={openProductDetail}
               products={products}
             />
           )}
@@ -103,6 +118,36 @@ export function AppContent() {
               selectedCategory={selectedCategory}
               setSelectedCategory={setSelectedCategory}
               onQuickView={(p) => setQuickViewProduct(p)}
+              onOpenProduct={openProductDetail}
+            />
+          )}
+
+          {activePage === 'favorites' && (
+            <FavoritesPage
+              products={products}
+              setActivePage={setActivePage}
+              onQuickView={(p) => setQuickViewProduct(p)}
+              onOpenProduct={openProductDetail}
+            />
+          )}
+
+          {activePage === 'product' && activeProduct && (
+            <ProductDetailPage
+              product={activeProduct}
+              allProducts={products}
+              onBack={() => setActivePage('catalog')}
+              onSelectProduct={openProductDetail}
+              onQuickView={(p) => setQuickViewProduct(p)}
+            />
+          )}
+
+          {activePage === 'product' && !activeProduct && (
+            <CatalogPage
+              products={products}
+              selectedCategory={selectedCategory}
+              setSelectedCategory={setSelectedCategory}
+              onQuickView={(p) => setQuickViewProduct(p)}
+              onOpenProduct={openProductDetail}
             />
           )}
 
@@ -135,7 +180,13 @@ export function AppContent() {
       <DeviceModeFloatingSwitch />
       <AuthModal />
       <MyOrdersModal isOpen={myOrdersOpen} onClose={() => setMyOrdersOpen(false)} />
-      <QuickViewModal product={quickViewProduct} onClose={() => setQuickViewProduct(null)} />
+      <QuickViewModal
+        product={quickViewProduct}
+        allProducts={products}
+        onClose={() => setQuickViewProduct(null)}
+        onOpenProduct={openProductDetail}
+        onSelectProduct={openProductDetail}
+      />
       <Toast />
     </>
   );
@@ -149,7 +200,9 @@ export default function App() {
           <CurrencyProvider>
             <AuthProvider>
               <CartProvider>
-                <AppContent />
+                <FavoritesProvider>
+                  <AppContent />
+                </FavoritesProvider>
               </CartProvider>
             </AuthProvider>
           </CurrencyProvider>

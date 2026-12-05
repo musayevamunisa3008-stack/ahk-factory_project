@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { resolveAssetUrl } from '../config/api';
+import { FavoriteButton } from './FavoriteButton';
 import {
   WOOD_OPTIONS,
   FABRIC_OPTIONS,
@@ -19,11 +21,20 @@ import {
   Truck,
   CheckCircle2,
   Check,
-  Edit3
+  Edit3,
+  Heart,
+  ArrowRight
 } from 'lucide-react';
 
-export const QuickViewModal = ({ product, onClose }) => {
+export const QuickViewModal = ({
+  product,
+  allProducts = [],
+  onClose,
+  onOpenProduct,
+  onSelectProduct
+}) => {
   const { addToCart } = useCart();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const { t, tProduct, currentLang } = useLanguage();
   const { formatPrice } = useCurrency();
 
@@ -44,7 +55,15 @@ export const QuickViewModal = ({ product, onClose }) => {
   if (!product) return null;
 
   const item = tProduct(product);
+  const liked = isFavorite(product.id);
   const lang = currentLang || 'ru';
+  const sameCategory = allProducts.filter(
+    (p) => String(p.id) !== String(product.id) && p.category === product.category
+  );
+  const otherItems = allProducts.filter(
+    (p) => String(p.id) !== String(product.id) && p.category !== product.category
+  );
+  const similarProducts = [...sameCategory, ...otherItems].slice(0, 4);
   const categoryLower = (product.category || '').toLowerCase();
   const showFabric =
     categoryLower.includes('стул') ||
@@ -151,6 +170,18 @@ export const QuickViewModal = ({ product, onClose }) => {
                 objectFit: 'cover',
                 display: 'block',
                 transition: 'opacity 0.3s ease'
+              }}
+            />
+
+            <FavoriteButton
+              product={product}
+              size={18}
+              style={{
+                top: 'auto',
+                bottom: '16px',
+                right: '16px',
+                width: '38px',
+                height: '38px'
               }}
             />
 
@@ -542,7 +573,156 @@ export const QuickViewModal = ({ product, onClose }) => {
                 <ShoppingBag size={18} />
                 <span>{!product.in_stock ? t('out_of_stock') : t('add_to_cart')}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => toggleFavorite(product)}
+                aria-label={liked ? t('fav_added') : t('fav_add')}
+                title={liked ? t('fav_added') : t('fav_add')}
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  flexShrink: 0,
+                  borderRadius: 'var(--radius-md)',
+                  border: `1px solid ${liked ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-subtle)'}`,
+                  background: liked ? 'rgba(239, 68, 68, 0.14)' : 'var(--bg-surface-subtle)',
+                  color: liked ? '#EF4444' : 'var(--text-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <Heart
+                  size={18}
+                  fill={liked ? '#EF4444' : 'none'}
+                  color={liked ? '#EF4444' : 'currentColor'}
+                />
+              </button>
             </div>
+
+            {onOpenProduct && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenProduct(product);
+                  onClose();
+                }}
+                className="btn-secondary"
+                style={{
+                  width: '100%',
+                  marginTop: '10px',
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  fontSize: '13px'
+                }}
+              >
+                <span>{t('product_details_btn')}</span>
+                <ArrowRight size={15} />
+              </button>
+            )}
+
+            {similarProducts.length > 0 && (
+              <div
+                style={{
+                  marginTop: '18px',
+                  paddingTop: '14px',
+                  borderTop: '1px solid var(--border-subtle)'
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    color: 'var(--wood-light)',
+                    marginBottom: '10px'
+                  }}
+                >
+                  {t('similar_products')}
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: '10px'
+                  }}
+                >
+                  {similarProducts.map((rawSim) => {
+                    const sim = tProduct(rawSim);
+                    return (
+                      <div
+                        key={rawSim.id}
+                        onClick={() => {
+                          if (onSelectProduct) {
+                            onSelectProduct(rawSim);
+                            onClose();
+                          } else if (onOpenProduct) {
+                            onOpenProduct(rawSim);
+                            onClose();
+                          }
+                        }}
+                        style={{
+                          position: 'relative',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-subtle)',
+                          background: 'var(--bg-surface-subtle)',
+                          overflow: 'hidden',
+                          cursor: 'pointer',
+                          minWidth: 0
+                        }}
+                      >
+                        <div style={{ position: 'relative', height: '84px', overflow: 'hidden' }}>
+                          <FavoriteButton
+                            product={rawSim}
+                            size={13}
+                            style={{ top: '6px', right: '6px', width: '28px', height: '28px' }}
+                          />
+                          <img
+                            src={resolveAssetUrl(sim.image_url)}
+                            alt={sim.title}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = resolveAssetUrl('/images/table-walnut.jpg');
+                            }}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        </div>
+                        <div style={{ padding: '7px 8px' }}>
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: '600',
+                              color: 'var(--text-heading)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {sim.title}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: '700',
+                              color: 'var(--wood-light)',
+                              marginTop: '2px'
+                            }}
+                          >
+                            {formatPrice(sim.price)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

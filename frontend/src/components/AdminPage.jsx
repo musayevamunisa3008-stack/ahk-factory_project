@@ -64,12 +64,30 @@ const PRESET_IMAGES = [
   { key: 'admin_preset_door_barn', label: 'Амбарная раздвижная дверь (Брутал)', url: '/images/door-barn.jpg' }
 ];
 
+const detectMobileUploadDevice = () => {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth <= 768 ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+  );
+};
+
 export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => {
   const { isAdmin: authContextIsAdmin, loginAdmin, logoutAdmin, getAdminHeaders } = useAuth();
   const { showToast } = useCart();
   const { t } = useLanguage();
   const { formatPrice } = useCurrency();
   const knownOrderIdsRef = useRef(null);
+  const [isMobileDevice, setIsMobileDevice] = useState(detectMobileUploadDevice);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobileDevice(detectMobileUploadDevice());
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const uploadBtnLabel = t(isMobileDevice ? 'admin_upload_file_mobile' : 'admin_upload_file');
+  const uploadDropLabel = t(isMobileDevice ? 'admin_click_upload_mobile' : 'admin_click_upload');
 
   // Hardcoded Admin Master Password
   const ADMIN_MASTER_PASSWORD = 'Ahk123';
@@ -1996,7 +2014,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                           color: newImageMode === 'upload' ? '#0C0D0F' : 'var(--text-secondary)'
                         }}
                       >
-                        {t('admin_upload_file')}
+                        {uploadBtnLabel}
                       </button>
                       <button
                         type="button"
@@ -2060,7 +2078,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                         >
                           <UploadCloud size={28} color="var(--wood-light)" />
                           <span style={{ fontSize: '13px', fontWeight: '600', color: '#F8F6F2' }}>
-                            {t('admin_click_upload')}
+                            {uploadDropLabel}
                           </span>
                           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                             PNG, JPG, WEBP до 8 МБ
@@ -2649,19 +2667,41 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                             color: editImageMode === 'upload' ? '#0C0D0F' : 'var(--text-secondary)'
                           }}
                         >
-                          {t('admin_upload_file')}
+                          {uploadBtnLabel}
                         </button>
                       </div>
 
                       {editImageMode === 'upload' ? (
                         <div style={{ marginBottom: '10px' }}>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleFileUpload(e, 'edit')}
-                            className="input-field"
-                            style={{ padding: '8px' }}
-                          />
+                          <label
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              padding: '16px 12px',
+                              borderRadius: 'var(--radius-md)',
+                              border: '1.5px dashed rgba(200, 155, 109, 0.45)',
+                              background: 'rgba(200, 155, 109, 0.05)',
+                              cursor: 'pointer',
+                              textAlign: 'center'
+                            }}
+                          >
+                            <UploadCloud size={22} color="var(--wood-light)" />
+                            <span style={{ fontSize: '12px', fontWeight: '600', color: '#F8F6F2' }}>
+                              {uploadDropLabel}
+                            </span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                              PNG, JPG, WEBP до 8 МБ
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => handleFileUpload(e, 'edit')}
+                              style={{ display: 'none' }}
+                            />
+                          </label>
                         </div>
                       ) : (
                         <div style={{ marginBottom: '10px' }}>
