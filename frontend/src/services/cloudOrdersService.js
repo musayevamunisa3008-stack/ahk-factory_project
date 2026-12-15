@@ -1,9 +1,15 @@
-import { FIREBASE_URL, FIREBASE_ORDERS_ENDPOINT, isFirebaseConfigured } from '../config/api';
+import {
+  FIREBASE_URL,
+  FIREBASE_ORDERS_ENDPOINT,
+  FIREBASE_DELETED_ORDERS_URL,
+  isFirebaseConfigured
+} from '../config/api';
 
 const ORDERS_CACHE_KEY = 'ahk_orders';
 const LEGACY_ORDERS_KEY = 'ahk_orders_db';
 const DELETED_IDS_KEY = 'ahk_deleted_order_ids';
 export const CLIENT_ORDER_IDS_KEY = 'ahk_client_order_ids';
+export const CLIENT_ORDERS_CACHE_KEY = 'ahk_client_orders_cache';
 export const ORDER_SNAPSHOTS_KEY = 'ahk_order_snapshots';
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 500;
@@ -19,6 +25,29 @@ export const getClientOrderIds = () => {
   return [];
 };
 
+export const getClientOrdersCache = () => {
+  try {
+    const raw = localStorage.getItem(CLIENT_ORDERS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+};
+
+export const upsertClientOrderCache = (order) => {
+  if (!order || order.id === undefined || order.id === null) return;
+  try {
+    const current = getClientOrdersCache();
+    const idStr = String(order.id);
+    const existing = current.find((o) => String(o.id) === idStr);
+    const merged = existing ? { ...existing, ...order } : order;
+    const next = [merged, ...current.filter((o) => String(o.id) !== idStr)].slice(0, 100);
+    localStorage.setItem(CLIENT_ORDERS_CACHE_KEY, JSON.stringify(next));
+  } catch {}
+};
+
 export const registerClientOrderId = (orderId, initialOrder = null) => {
   if (orderId === undefined || orderId === null) return;
   const idStr = String(orderId);
@@ -29,12 +58,14 @@ export const registerClientOrderId = (orderId, initialOrder = null) => {
       localStorage.setItem(CLIENT_ORDER_IDS_KEY, JSON.stringify(next));
     }
     if (initialOrder) {
+      upsertClientOrderCache(initialOrder);
       const snapRaw = localStorage.getItem(ORDER_SNAPSHOTS_KEY);
       const snaps = snapRaw ? JSON.parse(snapRaw) : {};
       if (!snaps[idStr]) {
         snaps[idStr] = {
           status: initialOrder.status || 'Новый',
           adminNote: initialOrder.adminNote || '',
+          deleted: Boolean(initialOrder.deleted || initialOrder.deletedBySeller),
           updatedAt: initialOrder.updatedAt || initialOrder.created_at || ''
         };
         localStorage.setItem(ORDER_SNAPSHOTS_KEY, JSON.stringify(snaps));
@@ -158,6 +189,9 @@ const sanitizeOrderForFirebase = (order) => {
 
 const getOrderUrl = (orderId) =>
   `${FIREBASE_URL}/orders/${encodeURIComponent(String(orderId))}.json`;
+
+const getDeletedOrderUrl = (orderId) =>
+  `${FIREBASE_DELETED_ORDERS_URL}/${encodeURIComponent(String(orderId))}.json`;
 
 const putSingleOrderToFirebase = async (order) => {
   const payload = sanitizeOrderForFirebase(order);
@@ -316,15 +350,50 @@ export const fetchCloudOrderById = async (orderId) => {
       if (res.ok) {
         const data = await res.json();
         if (data === null) {
-          const localMatch = readLocalOrders().find(
-            (o) => String(o.id) === String(orderId)
-          );
+          const localMatch =
+            readLocalOrders().find((o) => String(o.id) === String(orderId)) ||
+            getClientOrdersCache().find((o) => String(o.id) === String(orderId));
           const isLocalUnsynced = Boolean(
-            localMatch && (localMatch.synced === false || localMatch._pendingSync === true)
+            localMatch &&
+              !localMatch.deletedBySeller &&
+              (localMatch.synced === false || localMatch._pendingSync === true)
           );
+
+          if (isLocalUnsynced) {
+            return {
+              order: localMatch,
+              deleted: false,
+              fromCloud: true
+            };
+          }
+
+          let deletedReason = '';
+          let deletedAt = '';
+          let foundInDeletedNode = false;
+          try {
+            const delRes = await fetch(`${getDeletedOrderUrl(orderId)}?_t=${Date.now()}`, {
+              method: 'GET',
+              cache: 'no-store'
+            });
+            if (delRes.ok) {
+              const delData = await delRes.json();
+              if (delData && (delData.deleted || delData.id !== undefined)) {
+                foundInDeletedNode = true;
+                deletedReason = delData.reason || '';
+                deletedAt = delData.deletedAt || '';
+              }
+            }
+          } catch {}
+
+          const wasPreviouslySynced = Boolean(
+            foundInDeletedNode || (localMatch && (localMatch.synced === true || localMatch.deletedBySeller))
+          );
+
           return {
-            order: isLocalUnsynced ? localMatch : null,
-            deleted: !isLocalUnsynced,
+            order: null,
+            deleted: wasPreviouslySynced,
+            deletedReason,
+            deletedAt,
             fromCloud: true
           };
         }
@@ -336,6 +405,9 @@ export const fetchCloudOrderById = async (orderId) => {
             found,
             ...current.filter((o) => String(o.id) !== String(orderId))
           ]);
+          if (getClientOrderIds().includes(String(orderId))) {
+            upsertClientOrderCache(found);
+          }
           return { order: found, deleted: false, fromCloud: true };
         }
       }
@@ -345,8 +417,16 @@ export const fetchCloudOrderById = async (orderId) => {
   }
 
   const localFound =
-    readLocalOrders().find((o) => String(o.id) === String(orderId)) || null;
-  return { order: localFound, deleted: !localFound, fromCloud: false };
+    readLocalOrders().find((o) => String(o.id) === String(orderId)) ||
+    getClientOrdersCache().find((o) => String(o.id) === String(orderId)) ||
+    null;
+  return {
+    order: localFound,
+    deleted: Boolean(localFound?.deletedBySeller),
+    deletedReason: localFound?.adminNote || '',
+    deletedAt: localFound?.updatedAt || '',
+    fromCloud: false
+  };
 };
 
 export const updateCloudOrderStatus = async (orderId, status, note, adminNote) => {
@@ -411,27 +491,67 @@ export const updateCloudOrderStatus = async (orderId, status, note, adminNote) =
   return updatedLocalList.find((o) => String(o.id) === String(orderId)) || null;
 };
 
-export const deleteCloudOrder = async (orderId) => {
+export const deleteCloudOrder = async (orderId, reason = '') => {
+  const deletedAt = new Date().toISOString();
+  const cleanReason = String(reason || '').trim();
+
   addDeletedOrderId(orderId);
+  const existingLocal = readLocalOrders().find((o) => String(o.id) === String(orderId));
   const filteredLocal = readLocalOrders().filter(
     (o) => String(o.id) !== String(orderId)
   );
   writeLocalOrders(filteredLocal);
+
+  if (existingLocal && getClientOrderIds().includes(String(orderId))) {
+    upsertClientOrderCache({
+      ...existingLocal,
+      status: 'Удалён продавцом',
+      deletedBySeller: true,
+      deleted: true,
+      adminNote: cleanReason || existingLocal.adminNote || '',
+      updatedAt: deletedAt
+    });
+  }
 
   try {
     const activeStr = localStorage.getItem('ahk_active_completed_order');
     if (activeStr) {
       const active = JSON.parse(activeStr);
       if (String(active?.id) === String(orderId)) {
-        localStorage.removeItem('ahk_active_completed_order');
-        localStorage.removeItem('ahk_active_order_id');
+        localStorage.setItem(
+          'ahk_active_completed_order',
+          JSON.stringify({
+            ...active,
+            status: 'Удалён продавцом',
+            deletedBySeller: true,
+            deleted: true,
+            adminNote: cleanReason || active.adminNote || '',
+            updatedAt: deletedAt
+          })
+        );
       }
     }
   } catch {}
 
-  notifyOrdersUpdated({ orderId, deleted: true });
+  notifyOrdersUpdated({ orderId, deleted: true, reason: cleanReason, deletedAt });
 
   if (!isFirebaseConfigured()) return true;
+
+  try {
+    await fetch(getDeletedOrderUrl(orderId), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        id: orderId,
+        deleted: true,
+        reason: cleanReason,
+        deletedAt
+      })
+    });
+  } catch (err) {
+    console.warn('Firebase deleted_orders PUT failed:', err);
+  }
 
   try {
     await fetch(getOrderUrl(orderId), {

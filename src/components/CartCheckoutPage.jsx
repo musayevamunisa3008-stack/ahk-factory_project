@@ -11,7 +11,7 @@ import {
   sendTelegramOrderNotification,
   fetchCloudOrderById
 } from '../services/storageService';
-import { pushCloudOrder } from '../services/cloudOrdersService';
+import { pushCloudOrder, getClientOrdersCache } from '../services/cloudOrdersService';
 import { BuyerProtectionBadge } from './BuyerProtectionBadge';
 import {
   formatUzPhone,
@@ -22,6 +22,7 @@ import {
   formatOrderNumber,
   normalizeOrderStatus,
   isCancelledStatus,
+  isDeletedBySellerStatus,
   isCompletedStatus
 } from '../utils/orderHelpers';
 import confetti from 'canvas-confetti';
@@ -197,11 +198,25 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
     let isSubscribed = true;
 
     const syncStatus = async () => {
-      const { order: cloudOrLocalOrder, deleted, fromCloud } = await fetchCloudOrderById(completedOrder.id);
+      const { order: cloudOrLocalOrder, deleted, deletedReason, deletedAt, fromCloud } = await fetchCloudOrderById(completedOrder.id);
       if (!isSubscribed) return;
 
       if (deleted && fromCloud) {
-        dismissCompletedOrder();
+        setCompletedOrder(prev => {
+          if (!prev) return prev;
+          const updated = {
+            ...prev,
+            status: 'Удалён продавцом',
+            deletedBySeller: true,
+            deleted: true,
+            adminNote: deletedReason || prev.adminNote || '',
+            updatedAt: deletedAt || prev.updatedAt || new Date().toISOString()
+          };
+          try {
+            localStorage.setItem('ahk_active_completed_order', JSON.stringify(updated));
+          } catch (e) {}
+          return updated;
+        });
         return;
       }
 
@@ -221,12 +236,15 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       }
 
       const storedOrders = getStoredOrders();
-      const localFound = storedOrders.find(o => String(o.id) === String(completedOrder.id));
-      if (!localFound) {
+      const localFound =
+        storedOrders.find(o => String(o.id) === String(completedOrder.id)) ||
+        getClientOrdersCache().find(o => String(o.id) === String(completedOrder.id));
+      if (!localFound && !completedOrder.deletedBySeller) {
         dismissCompletedOrder();
       } else if (
-        (localFound.status && localFound.status !== completedOrder.status) ||
-        (localFound.adminNote || '') !== (completedOrder.adminNote || '')
+        localFound &&
+        ((localFound.status && localFound.status !== completedOrder.status) ||
+          (localFound.adminNote || '') !== (completedOrder.adminNote || ''))
       ) {
         setCompletedOrder(prev => {
           const updated = { ...prev, ...localFound };
@@ -411,8 +429,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
   // SUCCESS SCREEN
   if (completedOrder) {
-    const normStatus = normalizeOrderStatus(completedOrder.status || 'Новый');
-    const isCancel = isCancelledStatus(normStatus);
+    const isDeletedOrder = Boolean(completedOrder.deletedBySeller || isDeletedBySellerStatus(completedOrder.status));
+    const normStatus = isDeletedOrder ? 'Удалён продавцом' : normalizeOrderStatus(completedOrder.status || 'Новый');
+    const isCancel = isCancelledStatus(normStatus) || isDeletedOrder;
     const isDone = isCompletedStatus(normStatus);
     const isReady = normStatus === 'Готов к доставке';
     const isInProd = normStatus === 'В производстве (под заказ)' || normStatus === 'Подтверждён';

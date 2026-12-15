@@ -10,11 +10,12 @@ import {
   filterUserOrders,
   getStoredOrders
 } from '../services/storageService';
-import { getClientOrderIds } from '../services/cloudOrdersService';
+import { getClientOrderIds, getClientOrdersCache } from '../services/cloudOrdersService';
 import {
   formatOrderNumber,
   normalizeOrderStatus,
   isCancelledStatus,
+  isDeletedBySellerStatus,
   isCompletedStatus
 } from '../utils/orderHelpers';
 import { X, Package, Truck, Sparkles, RefreshCw, MessageSquare, AlertTriangle } from 'lucide-react';
@@ -27,17 +28,25 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
 
   const collectLocalTrackedOrders = useCallback(() => {
     const allStored = getStoredOrders();
+    const cachedClientOrders = getClientOrdersCache();
     const clientIds = new Set(getClientOrderIds().map(String));
     const userMatched = user ? filterUserOrders(allStored, user) : [];
     const byIdMap = new Map();
 
-    for (const o of allStored) {
-      if (clientIds.has(String(o.id))) {
+    for (const o of cachedClientOrders) {
+      if (o && o.id !== undefined && o.id !== null) {
         byIdMap.set(String(o.id), o);
       }
     }
+    for (const o of allStored) {
+      if (clientIds.has(String(o.id))) {
+        const existing = byIdMap.get(String(o.id));
+        byIdMap.set(String(o.id), existing?.deletedBySeller ? existing : o);
+      }
+    }
     for (const o of userMatched) {
-      byIdMap.set(String(o.id), o);
+      const existing = byIdMap.get(String(o.id));
+      byIdMap.set(String(o.id), existing?.deletedBySeller ? existing : o);
     }
 
     return Array.from(byIdMap.values()).sort((a, b) => {
@@ -128,6 +137,12 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
       case 'Выполнен':
         return <span className="badge-pill badge-green" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>✓ {label}</span>;
       case 'Отменён':
+        return (
+          <span className="badge-pill" style={{ background: 'rgba(248, 113, 113, 0.2)', color: '#F87171', border: '1px solid rgba(248, 113, 113, 0.4)' }}>
+            ✕ {label}
+          </span>
+        );
+      case 'Удалён продавцом':
         return (
           <span className="badge-pill" style={{ background: 'rgba(248, 113, 113, 0.2)', color: '#F87171', border: '1px solid rgba(248, 113, 113, 0.4)' }}>
             ✕ {label}
@@ -242,8 +257,9 @@ export const MyOrdersModal = ({ isOpen, onClose }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {orders.map((order) => {
-                const normStatus = normalizeOrderStatus(order.status);
-                const isCancel = isCancelledStatus(normStatus);
+                const isDeletedOrder = Boolean(order.deletedBySeller || isDeletedBySellerStatus(order.status));
+                const normStatus = isDeletedOrder ? 'Удалён продавцом' : normalizeOrderStatus(order.status);
+                const isCancel = isCancelledStatus(normStatus) || isDeletedOrder;
                 const isDone = isCompletedStatus(normStatus);
 
                 return (

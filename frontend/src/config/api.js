@@ -5,6 +5,7 @@ export const FIREBASE_URL = (
 ).replace(/\/+$/, '');
 
 export const FIREBASE_ORDERS_ENDPOINT = `${FIREBASE_URL}/orders.json`;
+export const FIREBASE_DELETED_ORDERS_URL = `${FIREBASE_URL}/deleted_orders`;
 
 export const TELEGRAM_BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
 export const TELEGRAM_CHAT_ID = import.meta.env.VITE_TELEGRAM_CHAT_ID || '';

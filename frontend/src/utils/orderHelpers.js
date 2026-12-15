@@ -19,6 +19,9 @@ export const normalizeOrderStatus = (status) => {
   return status;
 };
 
+export const isDeletedBySellerStatus = (status) =>
+  status === 'Удалён продавцом';
+
 export const isCancelledStatus = (status) =>
   status === 'Отменён' || status === 'Отменен';
 

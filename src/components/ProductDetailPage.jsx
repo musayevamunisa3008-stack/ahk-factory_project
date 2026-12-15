@@ -93,7 +93,6 @@ export const ProductDetailPage = ({
       : allProducts.filter((p) => String(p.id) !== String(product.id)).slice(0, 4);
 
   const handleAddToCart = () => {
-    if (!product.in_stock && !product.madeToOrder) return;
     const hasCustomSize =
       isCustomDimensions && (customLength.trim() || customWidth.trim() || customHeight.trim());
     const customDimString = hasCustomSize
@@ -172,31 +171,17 @@ export const ProductDetailPage = ({
                 }}
               >
                 {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-                {product.madeToOrder ? (
-                  <span
-                    className="badge-pill"
-                    style={{
-                      background: 'rgba(158, 11, 15, 0.9)',
-                      color: '#FFFFFF',
-                      border: '1px solid rgba(255, 255, 255, 0.25)'
-                    }}
-                  >
-                    {t('badge_made_to_order_prefix')} • {product.productionTime || t('default_production_time')}
-                  </span>
-                ) : item.in_stock ? (
-                  <span className="badge-pill badge-green">{t('in_stock')}</span>
-                ) : (
-                  <span
-                    className="badge-pill"
-                    style={{
-                      background: '#3F1515',
-                      color: '#FCA5A5',
-                      border: '1px solid rgba(239,68,68,0.4)'
-                    }}
-                  >
-                    {t('out_of_stock')}
-                  </span>
-                )}
+                <span
+                  className="badge-pill"
+                  style={{
+                    background: 'rgba(158, 11, 15, 0.9)',
+                    color: '#FFFFFF',
+                    border: '1px solid rgba(255, 255, 255, 0.25)'
+                  }}
+                >
+                  {t('badge_only_made_to_order')}
+                  {product.productionTime ? ` • ${product.productionTime}` : ''}
+                </span>
               </div>
             </div>
 
@@ -469,22 +454,14 @@ export const ProductDetailPage = ({
                   type="button"
                   onClick={handleAddToCart}
                   className="btn-primary"
-                  disabled={!product.in_stock && !product.madeToOrder}
                   style={{
                     flex: '1 1 180px',
                     padding: '13px 18px',
-                    opacity: !product.in_stock && !product.madeToOrder ? 0.6 : 1,
-                    cursor: !product.in_stock && !product.madeToOrder ? 'not-allowed' : 'pointer'
+                    cursor: 'pointer'
                   }}
                 >
                   <ShoppingBag size={18} />
-                  <span>
-                    {product.madeToOrder
-                      ? t('btn_order_made_to_order')
-                      : !product.in_stock
-                      ? t('out_of_stock')
-                      : t('add_to_cart')}
-                  </span>
+                  <span>{t('btn_order_made_to_order')}</span>
                 </button>
 
                 <button
@@ -537,6 +514,31 @@ export const ProductDetailPage = ({
                         style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }}
                       />
                       <FavoriteButton product={rawSim} />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '8px',
+                          left: '8px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '4px',
+                          maxWidth: 'calc(100% - 54px)'
+                        }}
+                      >
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 7px',
+                            background: 'rgba(158, 11, 15, 0.88)',
+                            color: '#FFFFFF',
+                            border: '1px solid rgba(255, 255, 255, 0.25)'
+                          }}
+                        >
+                          {t('badge_only_made_to_order')}
+                          {rawSim.productionTime ? ` • ${rawSim.productionTime}` : ''}
+                        </span>
+                      </div>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -576,30 +578,11 @@ export const ProductDetailPage = ({
                       <div className="product-card-footer">
                         <div className="product-card-price">{formatPrice(sim.price)}</div>
                         <button
-                          onClick={() => (rawSim.in_stock || rawSim.madeToOrder) && addToCart(rawSim, 1)}
+                          onClick={() => addToCart(rawSim, 1)}
                           className="btn-primary product-card-btn"
-                          disabled={!rawSim.in_stock && !rawSim.madeToOrder}
-                          style={
-                            !rawSim.in_stock && !rawSim.madeToOrder
-                              ? {
-                                  background: 'var(--bg-surface-subtle)',
-                                  color: 'var(--text-muted)',
-                                  border: '1px solid var(--border-subtle)',
-                                  cursor: 'not-allowed',
-                                  opacity: 0.65,
-                                  boxShadow: 'none'
-                                }
-                              : undefined
-                          }
                         >
                           <ShoppingBag size={14} />
-                          <span>
-                            {rawSim.madeToOrder
-                              ? t('btn_order_made_to_order')
-                              : rawSim.in_stock
-                              ? t('add_to_cart')
-                              : t('out_of_stock')}
-                          </span>
+                          <span>{t('btn_order_made_to_order')}</span>
                         </button>
                       </div>
                     </div>

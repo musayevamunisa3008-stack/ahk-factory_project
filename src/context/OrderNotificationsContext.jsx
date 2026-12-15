@@ -5,11 +5,18 @@ import { useLanguage } from './LanguageContext';
 import {
   fetchCloudOrderById,
   getClientOrderIds,
+  getClientOrdersCache,
+  upsertClientOrderCache,
   registerClientOrderId,
   ORDER_SNAPSHOTS_KEY
 } from '../services/cloudOrdersService';
 import { getStoredOrders, filterUserOrders } from '../services/storageService';
-import { formatOrderNumber, isCancelledStatus, normalizeOrderStatus } from '../utils/orderHelpers';
+import {
+  formatOrderNumber,
+  isCancelledStatus,
+  isDeletedBySellerStatus,
+  normalizeOrderStatus
+} from '../utils/orderHelpers';
 
 const NOTIFICATIONS_STORAGE_KEY = 'ahk_client_notifications';
 const POLL_INTERVAL_MS = 5000;
@@ -67,6 +74,9 @@ export const OrderNotificationsProvider = ({ children }) => {
 
   const getTranslatedOrderStatus = useCallback((status) => {
     const translate = tRef.current;
+    if (isDeletedBySellerStatus(status)) {
+      return translate('status_deleted_by_seller');
+    }
     const norm = normalizeOrderStatus(status);
     switch (norm) {
       case 'Новый':
@@ -99,6 +109,10 @@ export const OrderNotificationsProvider = ({ children }) => {
         if (parsed?.id) idSet.add(String(parsed.id));
       }
 
+      getClientOrdersCache().forEach((o) => {
+        if (o?.id !== undefined && o?.id !== null) idSet.add(String(o.id));
+      });
+
       const userKey = user?.id ? `ahk_user_orders_${user.id}` : 'ahk_user_orders_guest';
       const userOrdersRaw = localStorage.getItem(userKey);
       if (userOrdersRaw) {
@@ -121,6 +135,104 @@ export const OrderNotificationsProvider = ({ children }) => {
     return Array.from(idSet).filter(Boolean);
   }, [user]);
 
+  const handleDeletedOrders = useCallback((deletedItems) => {
+    if (!Array.isArray(deletedItems) || deletedItems.length === 0) return;
+
+    const snaps = readSnapshots();
+    let snapsChanged = false;
+    const newNotifs = [];
+
+    for (const del of deletedItems) {
+      if (!del || del.orderId === undefined || del.orderId === null) continue;
+      const idStr = String(del.orderId);
+      const prev = snaps[idStr];
+      if (prev && prev.deleted) continue;
+
+      const reason = String(del.reason || '').trim();
+      const deletedAt = del.deletedAt || new Date().toISOString();
+
+      snaps[idStr] = {
+        status: 'Удалён продавцом',
+        adminNote: reason,
+        deleted: true,
+        updatedAt: deletedAt
+      };
+      snapsChanged = true;
+
+      const existingCached =
+        getClientOrdersCache().find((o) => String(o.id) === idStr) ||
+        getStoredOrders().find((o) => String(o.id) === idStr) ||
+        { id: del.orderId };
+
+      upsertClientOrderCache({
+        ...existingCached,
+        id: existingCached.id ?? del.orderId,
+        status: 'Удалён продавцом',
+        deletedBySeller: true,
+        deleted: true,
+        adminNote: reason || existingCached.adminNote || '',
+        updatedAt: deletedAt
+      });
+
+      try {
+        const activeStr = localStorage.getItem('ahk_active_completed_order');
+        if (activeStr) {
+          const active = JSON.parse(activeStr);
+          if (String(active?.id) === idStr) {
+            localStorage.setItem(
+              'ahk_active_completed_order',
+              JSON.stringify({
+                ...active,
+                status: 'Удалён продавцом',
+                deletedBySeller: true,
+                deleted: true,
+                adminNote: reason || active.adminNote || '',
+                updatedAt: deletedAt
+              })
+            );
+          }
+        }
+      } catch {}
+
+      newNotifs.push({
+        id: `${idStr}_del_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        orderId: del.orderId,
+        status: 'Удалён продавцом',
+        deletedBySeller: true,
+        adminNote: reason,
+        createdAt: deletedAt,
+        read: false
+      });
+    }
+
+    if (snapsChanged) {
+      writeSnapshots(snaps);
+    }
+
+    if (newNotifs.length > 0) {
+      setNotifications((prev) => {
+        const merged = [...newNotifs, ...prev].slice(0, 50);
+        writeNotifications(merged);
+        return merged;
+      });
+
+      const latest = newNotifs[0];
+      const translate = tRef.current;
+      let toastText = translate('notif_order_deleted_tpl').replace('{id}', String(latest.orderId));
+      if (latest.adminNote) {
+        toastText += `. ${translate('notif_reason_prefix')} ${latest.adminNote}`;
+      }
+
+      if (showToastRef.current) {
+        showToastRef.current(toastText, 'warning');
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ahk_orders_updated', { detail: { fromSync: true, deleted: true } }));
+      }
+    }
+  }, []);
+
   const processOrderUpdates = useCallback(
     (ordersList) => {
       if (!Array.isArray(ordersList) || ordersList.length === 0) return;
@@ -136,10 +248,13 @@ export const OrderNotificationsProvider = ({ children }) => {
         const currentAdminNote = String(ord.adminNote || '').trim();
         const prev = snaps[idStr];
 
+        upsertClientOrderCache(ord);
+
         if (!prev) {
           snaps[idStr] = {
             status: currentStatus,
             adminNote: currentAdminNote,
+            deleted: Boolean(ord.deleted || ord.deletedBySeller),
             updatedAt: ord.updatedAt || ord.created_at || ''
           };
           snapsChanged = true;
@@ -153,6 +268,7 @@ export const OrderNotificationsProvider = ({ children }) => {
           snaps[idStr] = {
             status: currentStatus,
             adminNote: currentAdminNote,
+            deleted: Boolean(ord.deleted || ord.deletedBySeller),
             updatedAt: ord.updatedAt || new Date().toISOString()
           };
           snapsChanged = true;
@@ -161,13 +277,13 @@ export const OrderNotificationsProvider = ({ children }) => {
             id: `${idStr}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             orderId: ord.id,
             status: currentStatus,
+            deletedBySeller: Boolean(ord.deletedBySeller),
             adminNote: currentAdminNote,
             createdAt: ord.updatedAt || new Date().toISOString(),
             read: false
           };
           newNotifs.push(notif);
 
-          // Sync active completed order cache if matching
           try {
             const activeStr = localStorage.getItem('ahk_active_completed_order');
             if (activeStr) {
@@ -226,28 +342,59 @@ export const OrderNotificationsProvider = ({ children }) => {
 
     isSyncingRef.current = true;
     try {
-      const results = await Promise.allSettled(ids.map((id) => fetchCloudOrderById(id)));
-      const fetchedOrders = results
-        .filter((r) => r.status === 'fulfilled' && r.value?.order)
-        .map((r) => r.value.order);
+      const results = await Promise.allSettled(
+        ids.map(async (id) => ({ id, res: await fetchCloudOrderById(id) }))
+      );
+
+      const fetchedOrders = [];
+      const deletedItems = [];
+
+      for (const item of results) {
+        if (item.status !== 'fulfilled') continue;
+        const { id, res } = item.value || {};
+        if (res?.order) {
+          fetchedOrders.push(res.order);
+        } else if (res?.deleted && res?.fromCloud) {
+          deletedItems.push({
+            orderId: id,
+            reason: res.deletedReason || '',
+            deletedAt: res.deletedAt || ''
+          });
+        }
+      }
 
       if (fetchedOrders.length > 0) {
         processOrderUpdates(fetchedOrders);
+      }
+      if (deletedItems.length > 0) {
+        handleDeletedOrders(deletedItems);
       }
     } catch (err) {
       console.warn('Client order notification sync failed:', err);
     } finally {
       isSyncingRef.current = false;
     }
-  }, [collectTrackedOrderIds, processOrderUpdates]);
+  }, [collectTrackedOrderIds, processOrderUpdates, handleDeletedOrders]);
 
   useEffect(() => {
-    // Sync immediately on mount / user change, then every 5 seconds
     syncClientOrdersNow();
     const interval = setInterval(syncClientOrdersNow, POLL_INTERVAL_MS);
 
-    const onLocalOrderUpdate = () => {
+    const onLocalOrderUpdate = (event) => {
+      const detail = event?.detail || {};
       const ids = collectTrackedOrderIds();
+
+      if (detail.deleted && detail.orderId && ids.includes(String(detail.orderId))) {
+        handleDeletedOrders([
+          {
+            orderId: detail.orderId,
+            reason: detail.reason || '',
+            deletedAt: detail.deletedAt || new Date().toISOString()
+          }
+        ]);
+        return;
+      }
+
       if (ids.length === 0) return;
       const localMap = new Map(getStoredOrders().map((o) => [String(o.id), o]));
       const matched = ids.map((id) => localMap.get(String(id))).filter(Boolean);
@@ -261,7 +408,7 @@ export const OrderNotificationsProvider = ({ children }) => {
       clearInterval(interval);
       window.removeEventListener('ahk_orders_updated', onLocalOrderUpdate);
     };
-  }, [syncClientOrdersNow, collectTrackedOrderIds, processOrderUpdates]);
+  }, [syncClientOrdersNow, collectTrackedOrderIds, processOrderUpdates, handleDeletedOrders]);
 
   const markAsRead = useCallback((notifId) => {
     setNotifications((prev) => {

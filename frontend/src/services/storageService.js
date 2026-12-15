@@ -61,22 +61,31 @@ const writeOrdersCache = (orders) => {
   return clean;
 };
 
+const normalizeStoredProducts = (items) =>
+  (Array.isArray(items) ? items : []).map((p) => ({
+    ...p,
+    in_stock: true,
+    madeToOrder: p.madeToOrder !== false,
+    productionTime: p.productionTime || '7–14 дней'
+  }));
+
 export const getStoredProducts = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return normalizeStoredProducts(parsed);
       }
     }
   } catch (e) {
     console.warn('Error reading products from storage:', e);
   }
+  const defaults = normalizeStoredProducts(INITIAL_PRODUCTS);
   try {
-    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(INITIAL_PRODUCTS));
+    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(defaults));
   } catch (e) {}
-  return [...INITIAL_PRODUCTS];
+  return defaults;
 };
 
 export const saveStoredProducts = (products) => {
@@ -94,9 +103,9 @@ export const addStoredProduct = (productData) => {
   const newProduct = {
     ...productData,
     id: maxId + 1,
-    in_stock: productData.in_stock !== false,
-    madeToOrder: Boolean(productData.madeToOrder),
-    productionTime: productData.productionTime || (productData.madeToOrder ? '7–14 рабочих дней' : ''),
+    in_stock: true,
+    madeToOrder: productData.madeToOrder !== false,
+    productionTime: productData.productionTime || '7–14 дней',
     created_at: new Date().toISOString()
   };
   const updated = [newProduct, ...current];
@@ -405,8 +414,8 @@ export const deleteStoredOrder = (orderId) => {
   return true;
 };
 
-export const deleteOrderInCloud = async (orderId) => {
-  return await deleteCloudOrder(orderId);
+export const deleteOrderInCloud = async (orderId, reason = '') => {
+  return await deleteCloudOrder(orderId, reason);
 };
 
 export const getStoredUsers = () => {

@@ -21,7 +21,6 @@ import {
   addStoredProduct,
   updateStoredProduct,
   deleteStoredProduct,
-  toggleStoredProductStock,
   getStoredUsers,
   getComputedAdminStats
 } from '../services/storageService';
@@ -193,9 +192,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const [newDescription, setNewDescription] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('/images/table-walnut.jpg');
   const [newImageMode, setNewImageMode] = useState('preset'); // 'preset' | 'upload' | 'url'
-  const [newInStock, setNewInStock] = useState(true);
-  const [newMadeToOrder, setNewMadeToOrder] = useState(false);
-  const [newProductionTime, setNewProductionTime] = useState('7–14 рабочих дней');
+  const [newMadeToOrder, setNewMadeToOrder] = useState(true);
+  const [newProductionTime, setNewProductionTime] = useState('7–14 дней');
   const [newBadge, setNewBadge] = useState('');
   const [newIsFeatured, setNewIsFeatured] = useState(false);
   const [productSuccessMsg, setProductSuccessMsg] = useState('');
@@ -213,9 +211,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     material: '',
     description: '',
     image_url: '',
-    in_stock: true,
-    madeToOrder: false,
-    productionTime: '7–14 рабочих дней',
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     badge: '',
     is_featured: false
   });
@@ -223,8 +220,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editErrorMsg, setEditErrorMsg] = useState('');
 
-  // Stock toggle and delete loading states
-  const [togglingStockId, setTogglingStockId] = useState(null);
+  // Delete loading state
   const [deletingProductId, setDeletingProductId] = useState(null);
 
   useEffect(() => {
@@ -518,14 +514,16 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Delete / Archive Order without window.confirm (Inline luxury UI confirmation)
+  // Delete / Archive Order without window.confirm (Inline luxury UI confirmation with optional reason)
   const [deletingOrderId, setDeletingOrderId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deleteReasonState, setDeleteReasonState] = useState({});
 
   const handleExecuteDelete = async (orderId) => {
+    const reason = String(deleteReasonState[orderId] || '').trim();
     setDeletingOrderId(orderId);
     try {
-      await deleteOrderInCloud(orderId);
+      await deleteOrderInCloud(orderId, reason);
       if (knownOrderIdsRef.current) {
         knownOrderIdsRef.current.delete(String(orderId));
       }
@@ -535,6 +533,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
         return next;
       });
       setConfirmDeleteId(null);
+      setDeleteReasonState(prev => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
       if (showToast) showToast(`Заказ #${orderId} удалён`, 'info');
     } catch (e) {
       console.error('Failed to delete order:', e);
@@ -606,9 +609,9 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           newCategory === 'диваны' ? '/images/chair-lounge.jpg' :
           '/images/door-oak.jpg'
         ),
-        in_stock: Boolean(newInStock),
+        in_stock: true,
         madeToOrder: Boolean(newMadeToOrder),
-        productionTime: newProductionTime.trim() || (newMadeToOrder ? '7–14 рабочих дней' : ''),
+        productionTime: newProductionTime.trim() || '7–14 дней',
         badge: newBadge.trim() || null,
         is_featured: Boolean(newIsFeatured)
       };
@@ -629,9 +632,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       setNewImageUrl('/images/table-walnut.jpg');
       setNewBadge('');
       setNewIsFeatured(false);
-      setNewInStock(true);
-      setNewMadeToOrder(false);
-      setNewProductionTime('7–14 рабочих дней');
+      setNewMadeToOrder(true);
+      setNewProductionTime('7–14 дней');
       setShowAddForm(false);
       setTimeout(() => setProductSuccessMsg(''), 4500);
 
@@ -652,32 +654,6 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Live Toggle In-Stock Status (LocalStorage + API)
-  const handleToggleInStock = async (product) => {
-    const nextStatus = !product.in_stock;
-    setTogglingStockId(product.id);
-
-    // 1. Toggle locally
-    toggleStoredProductStock(product.id);
-    setAdminProducts(prev =>
-      prev.map(p => (p.id === product.id ? { ...p, in_stock: nextStatus } : p))
-    );
-    if (refreshProducts) refreshProducts();
-
-    try {
-      await fetch(getApiUrl(`/api/admin/products/${product.id}`), {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAdminHeaders()
-        },
-        body: JSON.stringify({ in_stock: nextStatus })
-      }).catch(() => {});
-    } finally {
-      setTogglingStockId(null);
-    }
-  };
-
   // Open Edit Product Modal
   const handleOpenEditModal = (product) => {
     setEditingProduct(product);
@@ -690,9 +666,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       material: product.material || '',
       description: product.description || '',
       image_url: product.image_url || '',
-      in_stock: product.in_stock !== false,
-      madeToOrder: Boolean(product.madeToOrder),
-      productionTime: product.productionTime || '7–14 рабочих дней',
+      madeToOrder: product.madeToOrder !== false,
+      productionTime: product.productionTime || '7–14 дней',
       badge: product.badge || '',
       is_featured: Boolean(product.is_featured)
     });
@@ -717,9 +692,9 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
         material: editForm.material.trim(),
         description: editForm.description.trim(),
         image_url: editForm.image_url.trim(),
-        in_stock: Boolean(editForm.in_stock),
+        in_stock: true,
         madeToOrder: Boolean(editForm.madeToOrder),
-        productionTime: editForm.productionTime.trim() || (editForm.madeToOrder ? '7–14 рабочих дней' : ''),
+        productionTime: editForm.productionTime.trim() || '7–14 дней',
         badge: editForm.badge.trim() || null,
         is_featured: Boolean(editForm.is_featured)
       };
@@ -1533,23 +1508,40 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                             </span>
                           )}
 
-                        {/* Delete Order Button with Inline Luxury Confirmation (No window.confirm) */}
+                        {/* Delete Order Button with Inline Luxury Confirmation + Optional Reason */}
                         {confirmDeleteId === order.id ? (
                           <div
                             style={{
                               marginLeft: 'auto',
-                              display: 'inline-flex',
+                              display: 'flex',
+                              flexWrap: 'wrap',
                               alignItems: 'center',
                               gap: '8px',
-                              background: 'rgba(239, 68, 68, 0.15)',
+                              background: 'rgba(239, 68, 68, 0.14)',
                               border: '1px solid rgba(239, 68, 68, 0.45)',
-                              padding: '5px 12px',
-                              borderRadius: 'var(--radius-sm)'
+                              padding: '8px 12px',
+                              borderRadius: 'var(--radius-sm)',
+                              maxWidth: '100%'
                             }}
                           >
-                            <span style={{ fontSize: '12px', color: '#FCA5A5', fontWeight: '600' }}>
-                              Удалить #{order.id}?
+                            <span style={{ fontSize: '12px', color: '#FCA5A5', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {t('admin_delete_order_confirm').replace('{id}', String(order.id))}
                             </span>
+                            <input
+                              type="text"
+                              value={deleteReasonState[order.id] || ''}
+                              onChange={(e) =>
+                                setDeleteReasonState((prev) => ({ ...prev, [order.id]: e.target.value }))
+                              }
+                              placeholder={t('admin_delete_reason_placeholder')}
+                              className="input-field"
+                              style={{
+                                padding: '5px 10px',
+                                fontSize: '12px',
+                                width: '210px',
+                                maxWidth: '100%'
+                              }}
+                            />
                             <button
                               type="button"
                               onClick={() => handleExecuteDelete(order.id)}
@@ -1559,7 +1551,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                                 color: '#FFFFFF',
                                 border: 'none',
                                 borderRadius: '4px',
-                                padding: '5px 12px',
+                                padding: '6px 12px',
                                 fontSize: '11px',
                                 fontWeight: '700',
                                 cursor: 'pointer',
@@ -1569,7 +1561,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                               }}
                             >
                               <Trash2 size={12} />
-                              <span>{deletingOrderId === order.id ? '...' : 'Да'}</span>
+                              <span>{deletingOrderId === order.id ? '...' : t('admin_confirm_yes')}</span>
                             </button>
                             <button
                               type="button"
@@ -1580,20 +1572,20 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                                 color: 'var(--text-secondary)',
                                 border: '1px solid var(--border-subtle)',
                                 borderRadius: '4px',
-                                padding: '5px 10px',
+                                padding: '6px 10px',
                                 fontSize: '11px',
                                 fontWeight: '600',
                                 cursor: 'pointer'
                               }}
                             >
-                              Отмена
+                              {t('admin_btn_cancel')}
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(order.id)}
-                            title="Удалить заказ из базы данных"
+                            title={t('admin_delete_order_btn')}
                             style={{
                               marginLeft: 'auto',
                               background: 'rgba(239, 68, 68, 0.12)',
@@ -1619,7 +1611,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                             }}
                           >
                             <Trash2 size={14} />
-                            <span>Удалить заказ</span>
+                            <span>{t('admin_delete_order_btn')}</span>
                           </button>
                         )}
                         </div>
@@ -2265,55 +2257,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     )}
                   </div>
 
-                  {/* Stock status toggle, Badge, Featured */}
+                  {/* Badge & Featured */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'center' }}>
-                    {/* In-Stock Toggle */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setNewInStock(prev => !prev)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          background: newInStock ? 'rgba(52, 211, 153, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                          border: `1px solid ${newInStock ? 'rgba(52, 211, 153, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
-                          borderRadius: '24px',
-                          padding: '6px 14px 6px 6px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: '36px',
-                            height: '20px',
-                            borderRadius: '10px',
-                            background: newInStock ? '#059669' : '#4B5563',
-                            position: 'relative',
-                            display: 'inline-block',
-                            transition: 'background 0.2s ease'
-                          }}
-                        >
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: '2px',
-                              left: newInStock ? '18px' : '2px',
-                              width: '16px',
-                              height: '16px',
-                              borderRadius: '50%',
-                              background: '#FFF',
-                              transition: 'left 0.2s ease',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.4)'
-                            }}
-                          />
-                        </span>
-                        <span style={{ fontSize: '13px', fontWeight: '700', color: newInStock ? '#34D399' : '#F87171' }}>
-                          {newInStock ? t('admin_in_stock') : t('admin_out_of_stock')}
-                        </span>
-                      </button>
-                    </div>
-
                     {/* Badge */}
                     <div>
                       <input
@@ -2469,8 +2414,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                       gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
                       gap: '16px',
                       alignItems: 'center',
-                      border: p.in_stock ? '1px solid var(--border-subtle)' : '1px solid rgba(239, 68, 68, 0.25)',
-                      background: p.in_stock ? 'rgba(25, 27, 31, 0.65)' : 'rgba(20, 15, 18, 0.65)',
+                      border: '1px solid var(--border-subtle)',
+                      background: 'rgba(25, 27, 31, 0.65)',
                       transition: 'all 0.25s ease'
                     }}
                   >
@@ -2514,19 +2459,6 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                             #{p.id}
                           </span>
-                          {p.madeToOrder && (
-                            <span
-                              className="badge-pill"
-                              style={{
-                                fontSize: '10px',
-                                padding: '2px 7px',
-                                background: 'rgba(158, 11, 15, 0.85)',
-                                color: '#FFFFFF'
-                              }}
-                            >
-                              {t('badge_made_to_order_prefix')} • {p.productionTime || t('default_production_time')}
-                            </span>
-                          )}
                         </div>
 
                         <h4 style={{ fontSize: '17px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px', lineHeight: '1.3' }}>
@@ -2555,55 +2487,20 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                       </div>
                     </div>
 
-                    {/* Right: Actions (Toggle In-Stock, Edit, Delete) */}
+                    {/* Right: Actions (Made-to-order badge, Edit, Delete) */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
-                      {/* INTERACTIVE IN-STOCK SWITCH */}
-                      <button
-                        type="button"
-                        onClick={() => handleToggleInStock(p)}
-                        disabled={togglingStockId === p.id}
-                        title={p.in_stock ? 'Нажмите, чтобы переключить в "Нет в наличии"' : 'Нажмите, чтобы переключить в "В наличии"'}
+                      <span
+                        className="badge-pill"
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          background: p.in_stock ? 'rgba(52, 211, 153, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                          border: `1px solid ${p.in_stock ? 'rgba(52, 211, 153, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
-                          borderRadius: '24px',
-                          padding: '6px 14px 6px 8px',
-                          cursor: 'pointer',
-                          transition: 'all 0.25s ease'
+                          fontSize: '11px',
+                          padding: '6px 12px',
+                          background: 'rgba(158, 11, 15, 0.2)',
+                          color: '#FCA5A5',
+                          border: '1px solid rgba(158, 11, 15, 0.5)'
                         }}
                       >
-                        <span
-                          style={{
-                            width: '34px',
-                            height: '18px',
-                            borderRadius: '10px',
-                            background: p.in_stock ? '#059669' : '#4B5563',
-                            position: 'relative',
-                            display: 'inline-block',
-                            transition: 'background 0.25s ease'
-                          }}
-                        >
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: '2px',
-                              left: p.in_stock ? '18px' : '2px',
-                              width: '14px',
-                              height: '14px',
-                              borderRadius: '50%',
-                              background: '#FFFFFF',
-                              transition: 'left 0.25s ease',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.5)'
-                            }}
-                          />
-                        </span>
-                        <span style={{ fontSize: '12px', fontWeight: '700', color: p.in_stock ? '#34D399' : '#F87171' }}>
-                          {p.in_stock ? t('admin_in_stock') : t('admin_out_of_stock')}
-                        </span>
-                      </button>
+                        {t('badge_only_made_to_order')} • {p.productionTime || t('default_production_time')}
+                      </span>
 
                       {/* EDIT BUTTON */}
                       <button
@@ -2922,20 +2819,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                       )}
                     </div>
 
-                    {/* In-Stock, Badge, Featured */}
+                    {/* Badge & Featured */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', alignItems: 'center' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={editForm.in_stock}
-                          onChange={(e) => setEditForm(prev => ({ ...prev, in_stock: e.target.checked }))}
-                          style={{ width: '18px', height: '18px', accentColor: '#059669' }}
-                        />
-                        <span style={{ fontSize: '13px', fontWeight: '700', color: editForm.in_stock ? '#34D399' : '#F87171' }}>
-                          {editForm.in_stock ? t('admin_in_stock') : t('admin_out_of_stock')}
-                        </span>
-                      </label>
-
                       <div>
                         <input
                           type="text"

@@ -10,6 +10,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Флагманский стол авторской геометрии со скругленной фаской столешницы. Выполнен вручную из цельных досок отборного ореха с неповторимой текстурой.',
     image_url: '/images/table-walnut.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Хит продаж',
     wood_type: 'Орех'
@@ -25,6 +27,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Идеальное рабочее место для ценителей минимализма. Бархатистое матовое покрытие, устойчивое к царапинам и пролитому кофе.',
     image_url: '/images/table-oak.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: false,
     badge: 'Новинка',
     wood_type: 'Дуб'
@@ -40,6 +44,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Вместительный дизайнерский шкаф с тактильными рифлеными фасадами. Бесшумные доводчики, продуманное наполнение для вешалок и белья.',
     image_url: '/images/wardrobe-oak.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Премиум выбор',
     wood_type: 'Дуб'
@@ -55,6 +61,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Элегантный стеклянный шкаф-витрина для посуды, книг и предметов коллекционирования с мягким теплым светом (2700K).',
     image_url: '/images/showcase-amber.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: false,
     badge: 'Элегант',
     wood_type: 'Ясень'
@@ -70,6 +78,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Невероятно комфортный стул с эргономичной поддержкой спины. Обивка из антивандального итальянского букле с защитой от влаги.',
     image_url: '/images/chair-boucle.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Выбор дизайнеров',
     wood_type: 'Ясень'
@@ -85,6 +95,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Скульптурный силуэт для гостиной или кабинета. Кожа со временем приобретает благородную патину, становясь только красивее.',
     image_url: '/images/chair-leather.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Эксклюзив',
     wood_type: 'Кожа / Металл'
@@ -100,6 +112,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Дверь скрытого монтажа в единой плоскости со стеной. Бесшумный магнитный замок AGB и скрытые петли с регулировкой в 3D плоскости.',
     image_url: '/images/door-oak.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Индивидуальный размер',
     wood_type: 'Шпон дуба'
@@ -115,6 +129,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Амбарная дверь в стиле рустик и лофт с выраженной текстурой дерева. Плавный ход подвесных роликов с нагрузкой до 150 кг.',
     image_url: '/images/door-barn.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: false,
     badge: 'Рустик',
     wood_type: 'Сосна'
@@ -130,6 +146,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Монументальный стол в оттенке черный графит с открытой природной порой дуба. Долговечен, устойчив к царапинам и перепадам влажности.',
     image_url: '/images/table-black.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Премиум выбор',
     wood_type: 'Мореный дуб'
@@ -145,6 +163,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Светлый скандинавский стол из натурального беленого массива дуба с шелковистой текстурой. Наполняет интерьер воздухом и уютом.',
     image_url: '/images/table-bleached.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: false,
     badge: 'Скандинавия',
     wood_type: 'Беленый дуб'
@@ -160,6 +180,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Изысканное полукресло с обволакивающей спинкой в глубоком изумрудном бархате. Премиальный наполнитель с эффектом памяти.',
     image_url: '/images/chair-emerald.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Хит продаж',
     wood_type: 'Ясень / Велюр'
@@ -175,6 +197,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Акцентный стул с анатомической посадкой. Теплый терракотовый цвет придает столовой зоне благородный средиземноморский колорит.',
     image_url: '/images/chair-terracotta.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: false,
     badge: 'Акцент',
     wood_type: 'Дуб / Велюр'
@@ -190,6 +214,8 @@ export const INITIAL_PRODUCTS = [
     description: 'Трехместный модульный диван премиум-класса с глубокой расслабляющей посадкой на прочном каркасе из массива белого дуба.',
     image_url: '/images/sofa-nordic.jpg',
     in_stock: true,
+    madeToOrder: true,
+    productionTime: '7–14 дней',
     is_featured: true,
     badge: 'Премиум выбор',
     wood_type: 'Массив дуба / Ткань'

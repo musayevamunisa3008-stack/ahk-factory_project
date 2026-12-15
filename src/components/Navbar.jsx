@@ -8,7 +8,7 @@ import { useDeviceMode } from '../context/DeviceModeContext';
 import { useTheme } from '../context/ThemeContext';
 import { useOrderNotifications } from '../context/OrderNotificationsContext';
 import { BrandLogo } from './BrandLogo';
-import { formatOrderNumber, isCancelledStatus } from '../utils/orderHelpers';
+import { formatOrderNumber, isCancelledStatus, isDeletedBySellerStatus } from '../utils/orderHelpers';
 import {
   ShoppingBag,
   Heart,
@@ -520,7 +520,8 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {notifications.map((n) => {
-                        const isCancel = isCancelledStatus(n.status);
+                        const isDeletedNotif = Boolean(n.deletedBySeller || isDeletedBySellerStatus(n.status));
+                        const isCancel = isCancelledStatus(n.status) || isDeletedNotif;
                         const orderNum = formatOrderNumber(n.orderId);
                         const statusText = getTranslatedOrderStatus(n.status);
 
@@ -552,7 +553,9 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
                           >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
                               <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-heading)' }}>
-                                {t('notif_order_prefix')} {orderNum}
+                                {isDeletedNotif
+                                  ? t('notif_order_deleted_tpl').replace('{id}', String(n.orderId))
+                                  : `${t('notif_order_prefix')} ${orderNum}`}
                               </span>
                               <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                                 {formatNotifTime(n.createdAt)}

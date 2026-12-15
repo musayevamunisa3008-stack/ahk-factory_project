@@ -489,33 +489,19 @@ export const HomePage = ({
                           {p.badge}
                         </span>
                       )}
-                      {rawP.madeToOrder ? (
-                        <span
-                          className="badge-pill"
-                          style={{
-                            fontSize: '10px',
-                            padding: '2px 7px',
-                            background: 'rgba(158, 11, 15, 0.88)',
-                            color: '#FFFFFF',
-                            border: '1px solid rgba(255, 255, 255, 0.25)'
-                          }}
-                        >
-                          {t('badge_made_to_order_prefix')} • {rawP.productionTime || t('default_production_time')}
-                        </span>
-                      ) : !p.in_stock && (
-                        <span
-                          className="badge-pill"
-                          style={{
-                            fontSize: '10px',
-                            padding: '2px 7px',
-                            background: '#3F1515',
-                            color: '#FCA5A5',
-                            border: '1px solid rgba(239, 68, 68, 0.4)'
-                          }}
-                        >
-                          {t('out_of_stock')}
-                        </span>
-                      )}
+                      <span
+                        className="badge-pill"
+                        style={{
+                          fontSize: '10px',
+                          padding: '2px 7px',
+                          background: 'rgba(158, 11, 15, 0.88)',
+                          color: '#FFFFFF',
+                          border: '1px solid rgba(255, 255, 255, 0.25)'
+                        }}
+                      >
+                        {t('badge_only_made_to_order')}
+                        {rawP.productionTime ? ` • ${rawP.productionTime}` : ''}
+                      </span>
                     </div>
 
                     <button
@@ -570,37 +556,12 @@ export const HomePage = ({
                       </div>
 
                       <button
-                        onClick={() => (rawP.in_stock || rawP.madeToOrder) && addToCart(rawP, 1)}
+                        onClick={() => addToCart(rawP, 1)}
                         className="btn-primary product-card-btn"
-                        disabled={!rawP.in_stock && !rawP.madeToOrder}
-                        title={
-                          rawP.madeToOrder
-                            ? t('btn_order_made_to_order')
-                            : !rawP.in_stock
-                            ? t('out_of_stock')
-                            : t('add_to_cart')
-                        }
-                        style={
-                          !rawP.in_stock && !rawP.madeToOrder
-                            ? {
-                                background: 'var(--bg-surface-subtle)',
-                                color: 'var(--text-muted)',
-                                border: '1px solid var(--border-subtle)',
-                                cursor: 'not-allowed',
-                                opacity: 0.65,
-                                boxShadow: 'none'
-                              }
-                            : undefined
-                        }
+                        title={t('btn_order_made_to_order')}
                       >
                         <ShoppingBag size={14} />
-                        <span>
-                          {rawP.madeToOrder
-                            ? t('btn_order_made_to_order')
-                            : rawP.in_stock
-                            ? t('add_to_cart')
-                            : t('out_of_stock')}
-                        </span>
+                        <span>{t('btn_order_made_to_order')}</span>
                       </button>
                     </div>
                   </div>

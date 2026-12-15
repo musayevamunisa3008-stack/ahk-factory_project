@@ -77,7 +77,6 @@ export const QuickViewModal = ({
   const selectedFabricObj = FABRIC_OPTIONS.find((f) => f.id === selectedFabric) || FABRIC_OPTIONS[0];
 
   const handleAddToCart = () => {
-    if (!product.in_stock && !product.madeToOrder) return;
 
     const hasCustomSize =
       isCustomDimensions && (customLength.trim() || customWidth.trim() || customHeight.trim());
@@ -197,31 +196,17 @@ export const QuickViewModal = ({
               }}
             >
               {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-              {product.madeToOrder ? (
-                <span
-                  className="badge-pill"
-                  style={{
-                    background: 'rgba(158, 11, 15, 0.9)',
-                    color: '#FFFFFF',
-                    border: '1px solid rgba(255, 255, 255, 0.25)'
-                  }}
-                >
-                  {t('badge_made_to_order_prefix')} • {product.productionTime || t('default_production_time')}
-                </span>
-              ) : item.in_stock ? (
-                <span className="badge-pill badge-green">{t('in_stock')}</span>
-              ) : (
-                <span
-                  className="badge-pill"
-                  style={{
-                    background: '#3F1515',
-                    color: '#FCA5A5',
-                    border: '1px solid rgba(239,68,68,0.4)'
-                  }}
-                >
-                  {t('out_of_stock')}
-                </span>
-              )}
+              <span
+                className="badge-pill"
+                style={{
+                  background: 'rgba(158, 11, 15, 0.9)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255, 255, 255, 0.25)'
+                }}
+              >
+                {t('badge_only_made_to_order')}
+                {product.productionTime ? ` • ${product.productionTime}` : ''}
+              </span>
             </div>
           </div>
 
@@ -559,36 +544,17 @@ export const QuickViewModal = ({
                 type="button"
                 onClick={handleAddToCart}
                 className="btn-primary"
-                disabled={!product.in_stock && !product.madeToOrder}
-                style={
-                  !product.in_stock && !product.madeToOrder
-                    ? {
-                        flex: 1,
-                        padding: '13px',
-                        background: 'rgba(255,255,255,0.05)',
-                        color: 'var(--text-muted)',
-                        border: '1px solid var(--border-subtle)',
-                        cursor: 'not-allowed',
-                        opacity: 0.6
-                      }
-                    : {
-                        flex: 1,
-                        padding: '13px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '8px'
-                      }
-                }
+                style={{
+                  flex: 1,
+                  padding: '13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
               >
                 <ShoppingBag size={18} />
-                <span>
-                  {product.madeToOrder
-                    ? t('btn_order_made_to_order')
-                    : !product.in_stock
-                    ? t('out_of_stock')
-                    : t('add_to_cart')}
-                </span>
+                <span>{t('btn_order_made_to_order')}</span>
               </button>
 
               <button

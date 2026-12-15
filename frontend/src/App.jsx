@@ -31,6 +31,9 @@ const mapProductImages = (items) => {
   if (!Array.isArray(items)) return [];
   return items.map((p) => ({
     ...p,
+    in_stock: true,
+    madeToOrder: p.madeToOrder !== false,
+    productionTime: p.productionTime || '7–14 дней',
     image_url: resolveAssetUrl(p.image_url)
   }));
 };
