@@ -22,6 +22,7 @@ import {
   getProductImage
 } from '../data/customizationOptions';
 import { FavoriteButton } from './FavoriteButton';
+import { BuyerProtectionBadge } from './BuyerProtectionBadge';
 
 export const ProductDetailPage = ({
   product,
@@ -92,7 +93,7 @@ export const ProductDetailPage = ({
       : allProducts.filter((p) => String(p.id) !== String(product.id)).slice(0, 4);
 
   const handleAddToCart = () => {
-    if (!product.in_stock) return;
+    if (!product.in_stock && !product.madeToOrder) return;
     const hasCustomSize =
       isCustomDimensions && (customLength.trim() || customWidth.trim() || customHeight.trim());
     const customDimString = hasCustomSize
@@ -171,7 +172,18 @@ export const ProductDetailPage = ({
                 }}
               >
                 {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-                {item.in_stock ? (
+                {product.madeToOrder ? (
+                  <span
+                    className="badge-pill"
+                    style={{
+                      background: 'rgba(158, 11, 15, 0.9)',
+                      color: '#FFFFFF',
+                      border: '1px solid rgba(255, 255, 255, 0.25)'
+                    }}
+                  >
+                    {t('badge_made_to_order_prefix')} • {product.productionTime || t('default_production_time')}
+                  </span>
+                ) : item.in_stock ? (
                   <span className="badge-pill badge-green">{t('in_stock')}</span>
                 ) : (
                   <span
@@ -457,16 +469,22 @@ export const ProductDetailPage = ({
                   type="button"
                   onClick={handleAddToCart}
                   className="btn-primary"
-                  disabled={!product.in_stock}
+                  disabled={!product.in_stock && !product.madeToOrder}
                   style={{
                     flex: '1 1 180px',
                     padding: '13px 18px',
-                    opacity: !product.in_stock ? 0.6 : 1,
-                    cursor: !product.in_stock ? 'not-allowed' : 'pointer'
+                    opacity: !product.in_stock && !product.madeToOrder ? 0.6 : 1,
+                    cursor: !product.in_stock && !product.madeToOrder ? 'not-allowed' : 'pointer'
                   }}
                 >
                   <ShoppingBag size={18} />
-                  <span>{!product.in_stock ? t('out_of_stock') : t('add_to_cart')}</span>
+                  <span>
+                    {product.madeToOrder
+                      ? t('btn_order_made_to_order')
+                      : !product.in_stock
+                      ? t('out_of_stock')
+                      : t('add_to_cart')}
+                  </span>
                 </button>
 
                 <button
@@ -483,6 +501,8 @@ export const ProductDetailPage = ({
                   <span>{favorited ? t('fav_added') : t('fav_add')}</span>
                 </button>
               </div>
+
+              <BuyerProtectionBadge compact />
             </div>
           </div>
         </div>
@@ -556,11 +576,11 @@ export const ProductDetailPage = ({
                       <div className="product-card-footer">
                         <div className="product-card-price">{formatPrice(sim.price)}</div>
                         <button
-                          onClick={() => rawSim.in_stock && addToCart(rawSim, 1)}
+                          onClick={() => (rawSim.in_stock || rawSim.madeToOrder) && addToCart(rawSim, 1)}
                           className="btn-primary product-card-btn"
-                          disabled={!rawSim.in_stock}
+                          disabled={!rawSim.in_stock && !rawSim.madeToOrder}
                           style={
-                            !rawSim.in_stock
+                            !rawSim.in_stock && !rawSim.madeToOrder
                               ? {
                                   background: 'var(--bg-surface-subtle)',
                                   color: 'var(--text-muted)',
@@ -573,7 +593,13 @@ export const ProductDetailPage = ({
                           }
                         >
                           <ShoppingBag size={14} />
-                          <span>{rawSim.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                          <span>
+                            {rawSim.madeToOrder
+                              ? t('btn_order_made_to_order')
+                              : rawSim.in_stock
+                              ? t('add_to_cart')
+                              : t('out_of_stock')}
+                          </span>
                         </button>
                       </div>
                     </div>

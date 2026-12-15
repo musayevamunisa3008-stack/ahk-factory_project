@@ -6,6 +6,7 @@ import { CurrencyProvider } from './context/CurrencyContext';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { FavoritesProvider } from './context/FavoritesContext';
+import { OrderNotificationsProvider } from './context/OrderNotificationsContext';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { Footer } from './components/Footer';
@@ -17,6 +18,7 @@ import { CartCheckoutPage } from './components/CartCheckoutPage';
 import { AdminPage } from './components/AdminPage';
 import { AuthModal } from './components/AuthModal';
 import { MyOrdersModal } from './components/MyOrdersModal';
+import { CustomProjectModal } from './components/CustomProjectModal';
 import { QuickViewModal } from './components/QuickViewModal';
 import { DeviceSelectorModal } from './components/DeviceSelectorModal';
 import { DeviceModeFloatingSwitch } from './components/DeviceModeFloatingSwitch';
@@ -41,6 +43,7 @@ export function AppContent() {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [myOrdersOpen, setMyOrdersOpen] = useState(false);
+  const [customProjectModalOpen, setCustomProjectModalOpen] = useState(false);
 
   const openProductDetail = (product) => {
     setSelectedProduct(product);
@@ -84,12 +87,21 @@ export function AppContent() {
   }, []);
 
   useEffect(() => {
-    const path = window.location.pathname.toLowerCase();
-    const hash = window.location.hash.toLowerCase();
-    const search = new URLSearchParams(window.location.search);
-    if (path.endsWith('/admin') || hash === '#admin' || search.get('page') === 'admin') {
-      setActivePage('admin');
-    }
+    const syncRouteFromLocation = () => {
+      const path = window.location.pathname.toLowerCase();
+      const hash = window.location.hash.toLowerCase();
+      const search = new URLSearchParams(window.location.search);
+      if (path.endsWith('/admin') || hash === '#admin' || search.get('page') === 'admin') {
+        setActivePage('admin');
+      }
+    };
+    syncRouteFromLocation();
+    window.addEventListener('hashchange', syncRouteFromLocation);
+    window.addEventListener('popstate', syncRouteFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncRouteFromLocation);
+      window.removeEventListener('popstate', syncRouteFromLocation);
+    };
   }, []);
 
   return (
@@ -108,6 +120,7 @@ export function AppContent() {
               setSelectedCategory={setSelectedCategory}
               onQuickView={(p) => setQuickViewProduct(p)}
               onOpenProduct={openProductDetail}
+              onOpenCustomOrder={() => setCustomProjectModalOpen(true)}
               products={products}
             />
           )}
@@ -119,6 +132,7 @@ export function AppContent() {
               setSelectedCategory={setSelectedCategory}
               onQuickView={(p) => setQuickViewProduct(p)}
               onOpenProduct={openProductDetail}
+              onOpenCustomOrder={() => setCustomProjectModalOpen(true)}
             />
           )}
 
@@ -180,6 +194,10 @@ export function AppContent() {
       <DeviceModeFloatingSwitch />
       <AuthModal />
       <MyOrdersModal isOpen={myOrdersOpen} onClose={() => setMyOrdersOpen(false)} />
+      <CustomProjectModal
+        isOpen={customProjectModalOpen}
+        onClose={() => setCustomProjectModalOpen(false)}
+      />
       <QuickViewModal
         product={quickViewProduct}
         allProducts={products}
@@ -200,9 +218,11 @@ export default function App() {
           <CurrencyProvider>
             <AuthProvider>
               <CartProvider>
-                <FavoritesProvider>
-                  <AppContent />
-                </FavoritesProvider>
+                <OrderNotificationsProvider>
+                  <FavoritesProvider>
+                    <AppContent />
+                  </FavoritesProvider>
+                </OrderNotificationsProvider>
               </CartProvider>
             </AuthProvider>
           </CurrencyProvider>

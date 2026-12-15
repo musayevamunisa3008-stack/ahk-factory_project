@@ -35,7 +35,7 @@ export const QuickViewModal = ({
 }) => {
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
-  const { t, tProduct, currentLang } = useLanguage();
+  const { t, tProduct, lang: contextLang } = useLanguage();
   const { formatPrice } = useCurrency();
 
   const [qty, setQty] = useState(1);
@@ -56,7 +56,7 @@ export const QuickViewModal = ({
 
   const item = tProduct(product);
   const liked = isFavorite(product.id);
-  const lang = currentLang || 'ru';
+  const lang = contextLang || 'ru';
   const sameCategory = allProducts.filter(
     (p) => String(p.id) !== String(product.id) && p.category === product.category
   );
@@ -77,7 +77,7 @@ export const QuickViewModal = ({
   const selectedFabricObj = FABRIC_OPTIONS.find((f) => f.id === selectedFabric) || FABRIC_OPTIONS[0];
 
   const handleAddToCart = () => {
-    if (!product.in_stock) return;
+    if (!product.in_stock && !product.madeToOrder) return;
 
     const hasCustomSize =
       isCustomDimensions && (customLength.trim() || customWidth.trim() || customHeight.trim());
@@ -197,7 +197,18 @@ export const QuickViewModal = ({
               }}
             >
               {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-              {item.in_stock ? (
+              {product.madeToOrder ? (
+                <span
+                  className="badge-pill"
+                  style={{
+                    background: 'rgba(158, 11, 15, 0.9)',
+                    color: '#FFFFFF',
+                    border: '1px solid rgba(255, 255, 255, 0.25)'
+                  }}
+                >
+                  {t('badge_made_to_order_prefix')} • {product.productionTime || t('default_production_time')}
+                </span>
+              ) : item.in_stock ? (
                 <span className="badge-pill badge-green">{t('in_stock')}</span>
               ) : (
                 <span
@@ -548,9 +559,9 @@ export const QuickViewModal = ({
                 type="button"
                 onClick={handleAddToCart}
                 className="btn-primary"
-                disabled={!product.in_stock}
+                disabled={!product.in_stock && !product.madeToOrder}
                 style={
-                  !product.in_stock
+                  !product.in_stock && !product.madeToOrder
                     ? {
                         flex: 1,
                         padding: '13px',
@@ -571,7 +582,13 @@ export const QuickViewModal = ({
                 }
               >
                 <ShoppingBag size={18} />
-                <span>{!product.in_stock ? t('out_of_stock') : t('add_to_cart')}</span>
+                <span>
+                  {product.madeToOrder
+                    ? t('btn_order_made_to_order')
+                    : !product.in_stock
+                    ? t('out_of_stock')
+                    : t('add_to_cart')}
+                </span>
               </button>
 
               <button

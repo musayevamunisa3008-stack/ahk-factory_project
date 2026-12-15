@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { resolveAssetUrl } from '../config/api';
 import { FavoriteButton } from './FavoriteButton';
+import { CustomOrderBanner } from './CustomOrderBanner';
 import {
   Search,
   Filter,
@@ -19,7 +20,8 @@ export const CatalogPage = ({
   selectedCategory = 'все',
   setSelectedCategory,
   onQuickView,
-  onOpenProduct
+  onOpenProduct,
+  onOpenCustomOrder
 }) => {
   const { addToCart } = useCart();
   const { t, tProduct } = useLanguage();
@@ -243,6 +245,9 @@ export const CatalogPage = ({
           </div>
         </div>
 
+        {/* Custom Bespoke Order Banner */}
+        <CustomOrderBanner compact onOpenCustomOrder={onOpenCustomOrder} />
+
         {/* Products Grid */}
         {filteredProducts.length === 0 ? (
           <div
@@ -307,7 +312,20 @@ export const CatalogPage = ({
                           {p.badge}
                         </span>
                       )}
-                      {p.in_stock ? (
+                      {rawP.madeToOrder ? (
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 7px',
+                            background: 'rgba(158, 11, 15, 0.88)',
+                            color: '#FFFFFF',
+                            border: '1px solid rgba(255, 255, 255, 0.25)'
+                          }}
+                        >
+                          {t('badge_made_to_order_prefix')} • {rawP.productionTime || t('default_production_time')}
+                        </span>
+                      ) : p.in_stock ? (
                         <span className="badge-pill badge-green" style={{ fontSize: '10px', padding: '2px 7px' }}>
                           {t('in_stock')}
                         </span>
@@ -409,12 +427,18 @@ export const CatalogPage = ({
                       </div>
 
                       <button
-                        onClick={() => rawP.in_stock && addToCart(rawP, 1)}
+                        onClick={() => (rawP.in_stock || rawP.madeToOrder) && addToCart(rawP, 1)}
                         className="btn-primary product-card-btn"
-                        disabled={!rawP.in_stock}
-                        title={!rawP.in_stock ? t('out_of_stock') : t('add_to_cart')}
+                        disabled={!rawP.in_stock && !rawP.madeToOrder}
+                        title={
+                          rawP.madeToOrder
+                            ? t('btn_order_made_to_order')
+                            : !rawP.in_stock
+                            ? t('out_of_stock')
+                            : t('add_to_cart')
+                        }
                         style={
-                          !rawP.in_stock
+                          !rawP.in_stock && !rawP.madeToOrder
                             ? {
                                 background: 'var(--bg-surface-subtle)',
                                 color: 'var(--text-muted)',
@@ -427,7 +451,13 @@ export const CatalogPage = ({
                         }
                       >
                         <ShoppingBag size={14} />
-                        <span>{rawP.in_stock ? t('add_to_cart') : t('out_of_stock')}</span>
+                        <span>
+                          {rawP.madeToOrder
+                            ? t('btn_order_made_to_order')
+                            : rawP.in_stock
+                            ? t('add_to_cart')
+                            : t('out_of_stock')}
+                        </span>
                       </button>
                     </div>
                   </div>

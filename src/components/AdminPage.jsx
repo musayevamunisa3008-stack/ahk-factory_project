@@ -4,6 +4,13 @@ import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
+import { BrandLogo } from './BrandLogo';
+import {
+  ORDER_STATUSES,
+  normalizeOrderStatus,
+  isCancelledStatus,
+  formatOrderNumber
+} from '../utils/orderHelpers';
 import {
   getStoredOrders,
   fetchCloudOrders,
@@ -45,7 +52,8 @@ import {
   Layers,
   Sparkles,
   Ruler,
-  ChevronDown
+  ChevronDown,
+  MessageSquare
 } from 'lucide-react';
 
 const PRESET_IMAGES = [
@@ -89,16 +97,18 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const uploadBtnLabel = t(isMobileDevice ? 'admin_upload_file_mobile' : 'admin_upload_file');
   const uploadDropLabel = t(isMobileDevice ? 'admin_click_upload_mobile' : 'admin_click_upload');
 
-  // Hardcoded Admin Master Password
+  // Hardcoded Admin Master Password & Lockout Limits
   const ADMIN_MASTER_PASSWORD = 'Ahk123';
+  const MAX_ADMIN_ATTEMPTS = 5;
+  const LOCK_DURATION_MINUTES = 3;
 
-  // Persistent Admin Authentication state: preserves session across page reloads
+  // Session-only Admin Authentication (sessionStorage) — direct links always require login in a new session
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
     try {
       return (
         Boolean(authContextIsAdmin) ||
-        localStorage.getItem('ahk_admin_authenticated') === 'true' ||
-        Boolean(localStorage.getItem('furniture_admin_token'))
+        sessionStorage.getItem('ahk_admin_authenticated') === 'true' ||
+        Boolean(sessionStorage.getItem('furniture_admin_token'))
       );
     } catch {
       return false;
@@ -108,13 +118,14 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const isAdmin = isAdminAuthenticated || Boolean(authContextIsAdmin);
 
   const getStatusLabel = (status) => {
-    switch (status) {
+    const norm = normalizeOrderStatus(status);
+    switch (norm) {
       case 'Новый': return t('admin_status_new');
-      case 'В производстве': return t('admin_status_in_progress');
-      case 'Доставлен': return 'Доставлен';
-      case 'В доставке': return t('admin_status_delivering');
+      case 'Подтверждён': return t('admin_status_confirmed');
+      case 'В производстве (под заказ)': return t('admin_status_in_progress');
+      case 'Готов к доставке': return t('admin_status_ready_delivery');
       case 'Выполнен': return t('admin_status_completed');
-      case 'Отменен': return t('admin_status_cancelled');
+      case 'Отменён': return t('admin_status_cancelled');
       default: return status;
     }
   };
@@ -137,16 +148,15 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Progressive Admin Lockout & Countdown Timer states
+  // Admin Lockout & Countdown Timer states (5 attempts -> 3 min lock)
   const [isLocked, setIsLocked] = useState(false);
   const [lockUntil, setLockUntil] = useState(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
-  const [blockStage, setBlockStage] = useState(0);
-  const [attemptsLeft, setAttemptsLeft] = useState(3);
+  const [attemptsLeft, setAttemptsLeft] = useState(MAX_ADMIN_ATTEMPTS);
 
   // Dashboard state
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'products' | 'customers'
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'Новый' | 'В производстве' | 'В доставке' | 'Выполнен' | 'Отменен'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'custom' | ORDER_STATUSES
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [stats, setStats] = useState(null);
@@ -158,6 +168,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
 
   // Per-order editing states
   const [editingStatuses, setEditingStatuses] = useState({});
+  const [adminNotesState, setAdminNotesState] = useState({});
+  const [statusErrorState, setStatusErrorState] = useState({});
   const [statusSavingId, setStatusSavingId] = useState(null);
   const [statusSuccessId, setStatusSuccessId] = useState(null);
 
@@ -182,6 +194,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
   const [newImageUrl, setNewImageUrl] = useState('/images/table-walnut.jpg');
   const [newImageMode, setNewImageMode] = useState('preset'); // 'preset' | 'upload' | 'url'
   const [newInStock, setNewInStock] = useState(true);
+  const [newMadeToOrder, setNewMadeToOrder] = useState(false);
+  const [newProductionTime, setNewProductionTime] = useState('7–14 рабочих дней');
   const [newBadge, setNewBadge] = useState('');
   const [newIsFeatured, setNewIsFeatured] = useState(false);
   const [productSuccessMsg, setProductSuccessMsg] = useState('');
@@ -200,6 +214,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     description: '',
     image_url: '',
     in_stock: true,
+    madeToOrder: false,
+    productionTime: '7–14 рабочих дней',
     badge: '',
     is_featured: false
   });
@@ -254,39 +270,10 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
         clearInterval(interval);
         window.removeEventListener('ahk_orders_updated', onOrdersUpdated);
       };
-    } else {
-      checkAdminSecurityStatus();
     }
   }, [isAdmin]);
 
-  // Check current security & lock status on backend
-  const checkAdminSecurityStatus = async () => {
-    try {
-      const res = await fetch(getApiUrl('/api/admin/security-status'));
-      if (res.ok) {
-        const text = await res.text();
-        if (text && text.trim()) {
-          const data = JSON.parse(text);
-          if (data.locked && data.lock_until) {
-            setIsLocked(true);
-            setLockUntil(data.lock_until);
-            setRemainingSeconds(data.remaining_seconds || 0);
-            setBlockStage(data.block_stage || 1);
-          } else {
-            setIsLocked(false);
-            setLockUntil(null);
-            setRemainingSeconds(0);
-            setAttemptsLeft(data.attempts_left !== undefined ? data.attempts_left : 3);
-            setBlockStage(data.block_stage || 0);
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to check security status:', err);
-    }
-  };
-
-  // Read local lockout settings from localStorage on initial render
+  // Read local lockout settings from localStorage on initial render (5 attempts / 3 min lock)
   useEffect(() => {
     try {
       const savedLock = localStorage.getItem('ahk_admin_lock_until');
@@ -298,8 +285,6 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           setLockUntil(savedLock);
           setRemainingSeconds(Math.max(1, Math.ceil((lockTime - now) / 1000)));
           setAttemptsLeft(0);
-          const stage = Number(localStorage.getItem('ahk_admin_block_stage')) || 1;
-          setBlockStage(stage);
           return;
         } else {
           localStorage.removeItem('ahk_admin_lock_until');
@@ -310,7 +295,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       const savedAttempts = localStorage.getItem('ahk_admin_attempts');
       if (savedAttempts !== null) {
         const att = parseInt(savedAttempts, 10);
-        if (!isNaN(att) && att >= 0 && att <= 3) {
+        if (!isNaN(att) && att >= 0 && att <= MAX_ADMIN_ATTEMPTS) {
           setAttemptsLeft(att);
         }
       }
@@ -330,16 +315,14 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       setRemainingSeconds(diff);
 
       if (diff <= 0) {
-        // Automatically unlock the form when time runs out!
         setIsLocked(false);
         setLockUntil(null);
         setLoginError('');
-        setAttemptsLeft(3);
+        setAttemptsLeft(MAX_ADMIN_ATTEMPTS);
         try {
           localStorage.removeItem('ahk_admin_lock_until');
           localStorage.removeItem('ahk_admin_attempts');
         } catch (e) {}
-        checkAdminSecurityStatus();
       }
     };
 
@@ -371,13 +354,16 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       }
       setOrders(ordersList);
       const initialStatuses = {};
+      const initialAdminNotes = {};
       const initialLogistics = {};
       ordersList.forEach((o) => {
-        initialStatuses[o.id] = o.status;
+        initialStatuses[o.id] = normalizeOrderStatus(o.status || 'Новый');
+        initialAdminNotes[o.id] = o.adminNote || '';
         initialLogistics[o.id] = o.logistics_notes || '';
       });
-      setEditingStatuses(initialStatuses);
-      setLogisticsNotesState(initialLogistics);
+      setEditingStatuses((prev) => ({ ...initialStatuses, ...prev }));
+      setAdminNotesState((prev) => ({ ...initialAdminNotes, ...prev }));
+      setLogisticsNotesState((prev) => ({ ...initialLogistics, ...prev }));
       setStats(getComputedAdminStats(ordersList));
     };
 
@@ -401,7 +387,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Login handler with hardcoded password Ahk123, progressive lockout and localStorage persistence
+  // Login handler with password Ahk123, 5 attempts / 3 min lockout, and sessionStorage persistence
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     if (isLocked) return;
@@ -410,9 +396,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
 
     const inputPassword = String(password).trim();
 
-    // 1. Проверяем правильность жестко заданного пароля Ahk123
     if (inputPassword === ADMIN_MASTER_PASSWORD) {
-      // 1. Получаем настоящий JWT-токен администратора с бэкенда
       let backendAdminToken = null;
       try {
         const loginRes = await fetch(getApiUrl('/api/admin/login'), {
@@ -423,22 +407,15 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
         const data = await loginRes.json();
         if (loginRes.ok && data.adminToken) {
           backendAdminToken = data.adminToken;
-        } else if (loginRes.status === 423) {
-          // Если бэкенд сообщил о блокировке
-          setIsLocked(true);
-          setLockUntil(data.lock_until);
-          setLoginError(data.error || 'Панель временно заблокирована');
-          setLoginLoading(false);
-          return;
         }
       } catch (beErr) {
         console.warn('Backend login network note:', beErr.message);
       }
 
-      const activeToken = backendAdminToken || ADMIN_MASTER_PASSWORD;
+      const activeToken = backendAdminToken || `ahk_session_${Date.now()}`;
       try {
-        localStorage.setItem('furniture_admin_token', activeToken);
-        localStorage.setItem('ahk_admin_authenticated', 'true');
+        sessionStorage.setItem('furniture_admin_token', activeToken);
+        sessionStorage.setItem('ahk_admin_authenticated', 'true');
         localStorage.removeItem('ahk_admin_attempts');
         localStorage.removeItem('ahk_admin_lock_until');
         localStorage.removeItem('ahk_admin_block_stage');
@@ -457,38 +434,32 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       setIsLocked(false);
       setLockUntil(null);
       setRemainingSeconds(0);
-      setBlockStage(0);
-      setAttemptsLeft(3);
+      setAttemptsLeft(MAX_ADMIN_ATTEMPTS);
       setLoginLoading(false);
       return;
     }
 
-    // 2. Пароль неверный: уменьшаем счетчик оставшихся попыток
+    // Wrong password: decrement attempts (max 5 -> 3 minutes lock)
     const nextAttempts = Math.max(0, attemptsLeft - 1);
     setAttemptsLeft(nextAttempts);
 
     if (nextAttempts <= 0) {
-      // 3 неверные попытки подряд — блокировка (5 мин, 15 мин, 30 мин, 60 мин)
-      const nextStage = (blockStage || 0) + 1;
-      const durationMinutes = nextStage === 1 ? 5 : nextStage === 2 ? 15 : nextStage === 3 ? 30 : 60;
-      const lockDate = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+      const lockDate = new Date(Date.now() + LOCK_DURATION_MINUTES * 60 * 1000).toISOString();
 
       setIsLocked(true);
       setLockUntil(lockDate);
-      setRemainingSeconds(durationMinutes * 60);
-      setBlockStage(nextStage);
+      setRemainingSeconds(LOCK_DURATION_MINUTES * 60);
       setAttemptsLeft(0);
-      setLoginError(`3 неверные попытки подряд! Панель заблокирована на ${durationMinutes} мин.`);
+      setLoginError(t('admin_locked_desc'));
 
       try {
         localStorage.setItem('ahk_admin_lock_until', lockDate);
-        localStorage.setItem('ahk_admin_block_stage', String(nextStage));
         localStorage.setItem('ahk_admin_attempts', '0');
       } catch (e) {
         console.warn(e);
       }
     } else {
-      setLoginError(`Неверный секретный пароль! Осталось попыток: ${nextAttempts}`);
+      setLoginError(t('admin_attempts_left').replace('{count}', String(nextAttempts)));
       try {
         localStorage.setItem('ahk_admin_attempts', String(nextAttempts));
       } catch (e) {
@@ -499,9 +470,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     setLoginLoading(false);
   };
 
-  // Logout handler: clears persistent localStorage state
+  // Logout handler: clears sessionStorage state
   const handleAdminLogout = () => {
     try {
+      sessionStorage.removeItem('ahk_admin_authenticated');
+      sessionStorage.removeItem('furniture_admin_token');
       localStorage.removeItem('ahk_admin_authenticated');
       localStorage.removeItem('furniture_admin_token');
     } catch (e) {
@@ -511,22 +484,33 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     if (logoutAdmin) logoutAdmin();
   };
 
-  // Save Order Status to Firebase & LocalStorage
+  // Save Order Status + adminNote + updatedAt to Firebase & LocalStorage
   const handleSaveOrderStatus = async (orderId) => {
     const targetStatus = editingStatuses[orderId];
     if (!targetStatus) return;
 
+    const noteValue = String(adminNotesState[orderId] ?? '').trim();
+    if (isCancelledStatus(targetStatus) && !noteValue) {
+      setStatusErrorState((prev) => ({ ...prev, [orderId]: t('admin_note_required_cancel') }));
+      if (showToast) showToast(t('admin_note_required_cancel'), 'warning');
+      return;
+    }
+
+    setStatusErrorState((prev) => ({ ...prev, [orderId]: '' }));
     setStatusSavingId(orderId);
     try {
-      await updateOrderStatusInCloud(orderId, targetStatus);
-      setOrders(prev => {
-        const next = prev.map(o => (o.id === orderId ? { ...o, status: targetStatus } : o));
+      const updated = await updateOrderStatusInCloud(orderId, targetStatus, noteValue);
+      const updatedAt = updated?.updatedAt || new Date().toISOString();
+      setOrders((prev) => {
+        const next = prev.map((o) =>
+          o.id === orderId ? { ...o, status: targetStatus, adminNote: noteValue, updatedAt } : o
+        );
         setStats(getComputedAdminStats(next));
         return next;
       });
       setStatusSuccessId(orderId);
       setTimeout(() => setStatusSuccessId(null), 3000);
-      if (showToast) showToast(`Статус заказа #${orderId} обновлён: ${targetStatus}`, 'success');
+      if (showToast) showToast(`${t('notif_order_prefix')} ${formatOrderNumber(orderId)}: ${getStatusLabel(targetStatus)}`, 'success');
     } catch (e) {
       console.error('Failed to update status:', e);
     } finally {
@@ -623,6 +607,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
           '/images/door-oak.jpg'
         ),
         in_stock: Boolean(newInStock),
+        madeToOrder: Boolean(newMadeToOrder),
+        productionTime: newProductionTime.trim() || (newMadeToOrder ? '7–14 рабочих дней' : ''),
         badge: newBadge.trim() || null,
         is_featured: Boolean(newIsFeatured)
       };
@@ -644,6 +630,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       setNewBadge('');
       setNewIsFeatured(false);
       setNewInStock(true);
+      setNewMadeToOrder(false);
+      setNewProductionTime('7–14 рабочих дней');
       setShowAddForm(false);
       setTimeout(() => setProductSuccessMsg(''), 4500);
 
@@ -703,6 +691,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
       description: product.description || '',
       image_url: product.image_url || '',
       in_stock: product.in_stock !== false,
+      madeToOrder: Boolean(product.madeToOrder),
+      productionTime: product.productionTime || '7–14 рабочих дней',
       badge: product.badge || '',
       is_featured: Boolean(product.is_featured)
     });
@@ -728,6 +718,8 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
         description: editForm.description.trim(),
         image_url: editForm.image_url.trim(),
         in_stock: Boolean(editForm.in_stock),
+        madeToOrder: Boolean(editForm.madeToOrder),
+        productionTime: editForm.productionTime.trim() || (editForm.madeToOrder ? '7–14 рабочих дней' : ''),
         badge: editForm.badge.trim() || null,
         is_featured: Boolean(editForm.is_featured)
       };
@@ -803,17 +795,22 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
 
   // Filtered orders by status & search
   const filteredOrders = orders.filter(o => {
-    // Status filter
-    if (statusFilter !== 'all' && o.status !== statusFilter) {
+    const normStatus = normalizeOrderStatus(o.status || 'Новый');
+    const isCustom = Boolean(o.isCustomOrder || o.items?.some((it) => it.is_custom));
+
+    if (statusFilter === 'custom') {
+      if (!isCustom) return false;
+    } else if (statusFilter !== 'all' && normStatus !== statusFilter) {
       return false;
     }
-    // Search
+
     if (orderSearch) {
       const q = orderSearch.toLowerCase();
       const match =
         (o.user_name && o.user_name.toLowerCase().includes(q)) ||
         (o.user_email && o.user_email.toLowerCase().includes(q)) ||
         (o.phone && o.phone.toLowerCase().includes(q)) ||
+        (o.adminNote && o.adminNote.toLowerCase().includes(q)) ||
         (o.items_summary && o.items_summary.toLowerCase().includes(q)) ||
         String(o.id).includes(q);
       if (!match) return false;
@@ -821,58 +818,60 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     return true;
   });
 
-  const statusOptions = ['Новый', 'В производстве', 'Доставлен', 'В доставке', 'Выполнен', 'Отменен'];
+  const statusOptions = ORDER_STATUSES;
 
   // Status badge styling helper
   const renderStatusBadge = (status) => {
-    const label = getStatusLabel(status);
-    switch (status) {
+    const norm = normalizeOrderStatus(status);
+    const label = getStatusLabel(norm);
+    switch (norm) {
       case 'Новый':
         return <span className="badge-pill badge-blue">{label}</span>;
-      case 'В производстве':
+      case 'Подтверждён':
+        return (
+          <span className="badge-pill" style={{ background: 'rgba(167, 139, 250, 0.2)', color: '#C4B5FD', border: '1px solid rgba(167, 139, 250, 0.4)' }}>
+            {label}
+          </span>
+        );
+      case 'В производстве (под заказ)':
         return <span className="badge-pill badge-gold">{label}</span>;
-      case 'Доставлен':
+      case 'Готов к доставке':
+        return (
+          <span className="badge-pill" style={{ background: 'rgba(96, 165, 250, 0.2)', color: '#93C5FD', border: '1px solid rgba(96, 165, 250, 0.4)' }}>
+            {label}
+          </span>
+        );
       case 'Выполнен':
         return <span className="badge-pill badge-green">{label}</span>;
-      case 'В доставке':
-        return <span className="badge-pill" style={{ background: 'rgba(96, 165, 250, 0.2)', color: '#93C5FD' }}>{label}</span>;
-      case 'Отменен':
-        return <span className="badge-pill" style={{ background: 'rgba(248, 113, 113, 0.2)', color: '#F87171' }}>{label}</span>;
+      case 'Отменён':
+        return (
+          <span className="badge-pill" style={{ background: 'rgba(248, 113, 113, 0.2)', color: '#F87171', border: '1px solid rgba(248, 113, 113, 0.4)' }}>
+            {label}
+          </span>
+        );
       default:
         return <span className="badge-pill">{label}</span>;
     }
   };
 
   // ========================================================
-  // 1. SECURE LOGIN SCREEN (Zero hints or leaks)
+  // 1. SECURE LOGIN SCREEN (sessionStorage, 5 attempts -> 3 min lock)
   // ========================================================
   if (!isAdmin) {
     return (
-      <div style={{ padding: '80px 0', minHeight: '80vh', display: 'flex', alignItems: 'center' }}>
+      <div style={{ padding: '60px 0', minHeight: '80vh', display: 'flex', alignItems: 'center' }}>
         <div className="container" style={{ maxWidth: '440px' }}>
           <div
             className="glass-card animate-fade-in"
             style={{
-              padding: '44px 36px',
+              padding: '38px 28px',
               textAlign: 'center',
               border: '1px solid var(--border-accent)',
               boxShadow: '0 12px 50px rgba(0,0,0,0.7), var(--shadow-glow)'
             }}
           >
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                background: 'rgba(200, 155, 109, 0.15)',
-                border: '1px solid var(--border-accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 20px auto'
-              }}
-            >
-              <Lock size={26} color="var(--wood-light)" />
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '18px' }}>
+              <BrandLogo size={68} showText={false} />
             </div>
 
             <h1
@@ -905,16 +904,13 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                   </span>
                 </div>
 
-                <div style={{ fontSize: '12px', color: 'rgba(248, 246, 242, 0.7)', marginBottom: '14px' }}>
-                  {blockStage === 1 && '1-я блокировка — 5 минут'}
-                  {blockStage === 2 && '2-я блокировка — 15 минут'}
-                  {blockStage === 3 && '3-я блокировка — 30 минут'}
-                  {blockStage >= 4 && '4-я блокировка — 60 минут (макс)'}
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+                  {t('admin_locked_desc')}
                 </div>
 
                 <div
                   style={{
-                    fontSize: '44px',
+                    fontSize: '42px',
                     fontWeight: '800',
                     fontFamily: 'monospace',
                     color: '#F87171',
@@ -929,17 +925,17 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     border: '1px solid rgba(239, 68, 68, 0.2)'
                   }}
                 >
-                  <Clock size={28} />
+                  <Clock size={26} />
                   <span>{formatCountdown(remainingSeconds)}</span>
                 </div>
 
-                <div style={{ fontSize: '11px', color: 'rgba(248, 246, 242, 0.6)', marginTop: '12px' }}>
-                  По истечении времени форма разблокируется автоматически
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '12px' }}>
+                  {t('admin_locked_auto_unlock')}
                 </div>
               </div>
             ) : (
               <>
-                {attemptsLeft < 3 && attemptsLeft > 0 && (
+                {attemptsLeft < MAX_ADMIN_ATTEMPTS && attemptsLeft > 0 && (
                   <div
                     style={{
                       display: 'flex',
@@ -956,7 +952,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     }}
                   >
                     <AlertCircle size={15} />
-                    <span>{t('admin_attempts_left').replace('{count}', attemptsLeft)}</span>
+                    <span>{t('admin_attempts_left').replace('{count}', String(attemptsLeft))}</span>
                   </div>
                 )}
 
@@ -990,7 +986,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                   required
                   autoFocus={!isLocked}
                   disabled={isLocked}
-                  placeholder={isLocked ? `Заблокировано (${formatCountdown(remainingSeconds)})` : t('admin_pass_placeholder')}
+                  placeholder={isLocked ? `${t('admin_locked_btn')} (${formatCountdown(remainingSeconds)})` : t('admin_pass_placeholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="input-field"
@@ -1051,9 +1047,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
             gap: '16px'
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-              <span className="badge-pill badge-green">{t('admin_badge')}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+            <BrandLogo size={46} showText={false} />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                <span className="badge-pill badge-green">{t('admin_badge')}</span>
               <span
                 className="badge-pill"
                 title={firebaseError || 'Firebase Realtime Database'}
@@ -1086,6 +1084,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
             <h1 className="serif-title" style={{ fontSize: 'clamp(22px, 4vw, 36px)', color: 'var(--text-heading)' }}>
               {t('admin_title')}
             </h1>
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1292,7 +1291,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                 </button>
 
                 {statusOptions.map((st) => {
-                  const count = orders.filter(o => o.status === st).length;
+                  const count = orders.filter(o => normalizeOrderStatus(o.status || 'Новый') === st).length;
                   const isSelected = statusFilter === st;
                   return (
                     <button
@@ -1318,6 +1317,27 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     </button>
                   );
                 })}
+
+                <button
+                  onClick={() => setStatusFilter('custom')}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 'var(--radius-full)',
+                    background: statusFilter === 'custom' ? 'var(--wood-warm)' : 'rgba(200, 155, 109, 0.12)',
+                    color: statusFilter === 'custom' ? '#0C0D0F' : 'var(--wood-light)',
+                    border: '1px solid var(--border-accent)',
+                    fontSize: '13px',
+                    fontWeight: statusFilter === 'custom' ? '700' : '600',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Sparkles size={13} />
+                  <span>{t('admin_filter_custom')} ({orders.filter(o => o.isCustomOrder || o.items?.some(it => it.is_custom)).length})</span>
+                </button>
               </div>
             </div>
 
@@ -1328,7 +1348,11 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                 {filteredOrders.map((order) => {
-                  const currentEditStatus = editingStatuses[order.id] || order.status;
+                  const currentEditStatus = editingStatuses[order.id] || normalizeOrderStatus(order.status || 'Новый');
+                  const currentAdminNote = adminNotesState[order.id] ?? (order.adminNote || '');
+                  const statusError = statusErrorState[order.id] || '';
+                  const isCancelSelected = isCancelledStatus(currentEditStatus);
+                  const isCustomOrderCard = Boolean(order.isCustomOrder || order.items?.some((it) => it.is_custom));
                   const currentLogistics = logisticsNotesState[order.id] ?? (order.logistics_notes || '');
                   const isSavingStatus = statusSavingId === order.id;
                   const isSavedStatus = statusSuccessId === order.id;
@@ -1340,7 +1364,7 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                       key={order.id}
                       className="glass-card"
                       style={{
-                        padding: '24px 28px',
+                        padding: '22px 20px',
                         border: '1px solid var(--border-accent)'
                       }}
                     >
@@ -1360,83 +1384,154 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: '16px', fontWeight: '800', color: 'var(--text-heading)' }}>
-                            {order.admin_quick_summary}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '16px', fontWeight: '800', color: 'var(--text-heading)' }}>
+                              {order.admin_quick_summary || `${order.user_name || 'Покупатель'} • ${formatOrderNumber(order.id)}`}
+                            </span>
+                            {isCustomOrderCard && (
+                              <span
+                                className="badge-pill"
+                                style={{
+                                  background: 'rgba(158, 11, 15, 0.85)',
+                                  color: '#FFFFFF',
+                                  border: '1px solid rgba(255,255,255,0.2)',
+                                  fontSize: '10px',
+                                  padding: '2px 8px'
+                                }}
+                              >
+                                <Sparkles size={11} />
+                                {t('admin_custom_order_badge')}
+                              </span>
+                            )}
                           </div>
-                          <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                            {t('admin_customer_label')} <strong style={{ color: 'var(--text-heading)' }}>{order.user_name}</strong> • {order.user_email} • {order.phone}
+                          <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                            {t('admin_customer_label')} <strong style={{ color: 'var(--text-heading)' }}>{order.user_name}</strong>
+                            {order.user_email ? ` • ${order.user_email}` : ''} • {order.phone}
                           </div>
                         </div>
 
                         {/* Order ID & Badge */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                            #{order.id}
+                            {formatOrderNumber(order.id)}
                           </span>
                           {renderStatusBadge(order.status)}
                         </div>
                       </div>
 
-                      {/* Status Selector with Explicit SAVE Button (Requirement 1 & 4) */}
+                      {/* Custom Project Specifications (when isCustomOrder) */}
+                      {order.isCustomOrder && order.customProject && (
+                        <div
+                          style={{
+                            background: 'rgba(158, 11, 15, 0.08)',
+                            border: '1px solid rgba(200, 155, 109, 0.35)',
+                            borderRadius: 'var(--radius-sm)',
+                            padding: '12px 14px',
+                            marginBottom: '16px',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px'
+                          }}
+                        >
+                          <div style={{ fontSize: '13px', color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div style={{ fontWeight: '700', color: 'var(--wood-light)' }}>
+                              ✨ {t('admin_custom_order_badge')}: {order.customProject.productTypeLabel || order.customProject.productType}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                              <span>🪵 {t('custom_field_wood')}: <strong>{order.customProject.woodSpeciesLabel || order.customProject.woodSpecies}</strong></span>
+                              <span>🎨 {t('custom_field_resin')}: <strong>{order.customProject.resinEffectLabel || order.customProject.resinEffect}</strong></span>
+                              <span>📏 {t('custom_field_dims')}: <strong>{order.customProject.dimensionsText}</strong></span>
+                            </div>
+                          </div>
+                          {order.customProject.referencePhoto && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              {order.customProject.referencePhoto.startsWith('data:') ||
+                              /\.(png|jpe?g|webp|gif)(\?|$)/i.test(order.customProject.referencePhoto) ? (
+                                <a href={order.customProject.referencePhoto} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={order.customProject.referencePhoto}
+                                    alt="Reference"
+                                    style={{ width: '64px', height: '48px', borderRadius: '6px', objectFit: 'cover', border: '1px solid var(--border-accent)' }}
+                                  />
+                                </a>
+                              ) : (
+                                <a
+                                  href={order.customProject.referencePhoto}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ fontSize: '12px', color: 'var(--wood-light)', textDecoration: 'underline' }}
+                                >
+                                  {t('custom_field_ref')} ↗
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Status Selector + Admin Note for Client + Save Button */}
                       <div
                         style={{
                           display: 'flex',
-                          alignItems: 'center',
+                          flexDirection: 'column',
                           gap: '12px',
                           background: 'rgba(255, 255, 255, 0.03)',
                           border: '1px solid var(--border-subtle)',
                           borderRadius: 'var(--radius-sm)',
                           padding: '12px 16px',
-                          marginBottom: '16px',
-                          flexWrap: 'wrap'
+                          marginBottom: '16px'
                         }}
                       >
-                        <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-secondary)' }}>
-                          {t('admin_change_status')}
-                        </span>
-
-                        <select
-                          value={currentEditStatus}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setEditingStatuses(prev => ({ ...prev, [order.id]: val }));
-                          }}
-                          className="input-field"
-                          style={{
-                            padding: '8px 14px',
-                            width: 'auto',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            backgroundColor: 'var(--bg-elevated)',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {statusOptions.map(st => (
-                            <option key={st} value={st}>{getStatusLabel(st)}</option>
-                          ))}
-                        </select>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSaveOrderStatus(order.id)}
-                          disabled={isSavingStatus}
-                          className="btn-primary"
-                          style={{
-                            padding: '8px 18px',
-                            fontSize: '13px',
-                            gap: '6px'
-                          }}
-                        >
-                          <Save size={14} />
-                          <span>{isSavingStatus ? t('admin_saving') : t('admin_status_save_btn')}</span>
-                        </button>
-
-                        {isSavedStatus && (
-                          <span style={{ color: '#34D399', fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <CheckCircle2 size={16} />
-                            {t('admin_status_saved')}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-secondary)' }}>
+                            {t('admin_change_status')}
                           </span>
-                        )}
+
+                          <select
+                            value={currentEditStatus}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingStatuses(prev => ({ ...prev, [order.id]: val }));
+                              setStatusErrorState(prev => ({ ...prev, [order.id]: '' }));
+                            }}
+                            className="input-field"
+                            style={{
+                              padding: '8px 14px',
+                              width: 'auto',
+                              fontSize: '13px',
+                              fontWeight: '600',
+                              backgroundColor: 'var(--bg-elevated)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {statusOptions.map(st => (
+                              <option key={st} value={st}>{getStatusLabel(st)}</option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSaveOrderStatus(order.id)}
+                            disabled={isSavingStatus}
+                            className="btn-primary"
+                            style={{
+                              padding: '8px 18px',
+                              fontSize: '13px',
+                              gap: '6px'
+                            }}
+                          >
+                            <Save size={14} />
+                            <span>{isSavingStatus ? t('admin_saving') : t('admin_status_save_btn')}</span>
+                          </button>
+
+                          {isSavedStatus && (
+                            <span style={{ color: '#34D399', fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <CheckCircle2 size={16} />
+                              {t('admin_status_saved')}
+                            </span>
+                          )}
 
                         {/* Delete Order Button with Inline Luxury Confirmation (No window.confirm) */}
                         {confirmDeleteId === order.id ? (
@@ -1527,6 +1622,55 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                             <span>Удалить заказ</span>
                           </button>
                         )}
+                        </div>
+
+                        {/* Admin Comment / Reason for Client */}
+                        <div>
+                          <label
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              color: isCancelSelected ? '#FCA5A5' : 'var(--wood-light)',
+                              marginBottom: '6px'
+                            }}
+                          >
+                            <MessageSquare size={14} />
+                            <span>
+                              {t('admin_note_label')}
+                              {isCancelSelected ? ' *' : ''}
+                            </span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={t('admin_note_placeholder')}
+                            value={currentAdminNote}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAdminNotesState((prev) => ({ ...prev, [order.id]: val }));
+                              if (statusError) {
+                                setStatusErrorState((prev) => ({ ...prev, [order.id]: '' }));
+                              }
+                            }}
+                            className="input-field"
+                            style={{
+                              padding: '9px 12px',
+                              fontSize: '13px',
+                              borderColor: statusError
+                                ? '#EF4444'
+                                : isCancelSelected && !currentAdminNote.trim()
+                                ? 'rgba(248, 113, 113, 0.55)'
+                                : undefined
+                            }}
+                          />
+                          {statusError && (
+                            <div style={{ color: '#F87171', fontSize: '12px', marginTop: '5px', fontWeight: '600' }}>
+                              {statusError}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Items Detailed List */}
@@ -2194,6 +2338,44 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                     </label>
                   </div>
 
+                  {/* Made to Order Toggle & Production Lead Time */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                      gap: '16px',
+                      alignItems: 'center',
+                      padding: '14px 16px',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'rgba(158, 11, 15, 0.08)',
+                      border: '1px solid var(--border-accent)'
+                    }}
+                  >
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: 'var(--text-heading)' }}>
+                      <input
+                        type="checkbox"
+                        checked={newMadeToOrder}
+                        onChange={(e) => setNewMadeToOrder(e.target.checked)}
+                        style={{ width: '18px', height: '18px', accentColor: '#9E0B0F' }}
+                      />
+                      <span>{t('admin_made_to_order')}</span>
+                    </label>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                        {t('admin_production_time')}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={t('admin_production_time_placeholder')}
+                        value={newProductionTime}
+                        onChange={(e) => setNewProductionTime(e.target.value)}
+                        className="input-field"
+                        style={{ padding: '9px 12px', fontSize: '13px' }}
+                      />
+                    </div>
+                  </div>
+
                   {/* Form Action Buttons */}
                   <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
                     <button
@@ -2325,13 +2507,26 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                       </div>
 
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--wood-light)', fontWeight: '700' }}>
                             {getCategoryLabel(p.category)}
                           </span>
                           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                             #{p.id}
                           </span>
+                          {p.madeToOrder && (
+                            <span
+                              className="badge-pill"
+                              style={{
+                                fontSize: '10px',
+                                padding: '2px 7px',
+                                background: 'rgba(158, 11, 15, 0.85)',
+                                color: '#FFFFFF'
+                              }}
+                            >
+                              {t('badge_made_to_order_prefix')} • {p.productionTime || t('default_production_time')}
+                            </span>
+                          )}
                         </div>
 
                         <h4 style={{ fontSize: '17px', fontWeight: '700', color: '#F8F6F2', marginBottom: '4px', lineHeight: '1.3' }}>
@@ -2761,6 +2956,44 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                         />
                         <span>{t('admin_show_featured')}</span>
                       </label>
+                    </div>
+
+                    {/* Made to Order Toggle & Production Time in Edit Modal */}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                        gap: '14px',
+                        alignItems: 'center',
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'rgba(158, 11, 15, 0.08)',
+                        border: '1px solid var(--border-accent)'
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: 'var(--text-heading)' }}>
+                        <input
+                          type="checkbox"
+                          checked={editForm.madeToOrder}
+                          onChange={(e) => setEditForm(prev => ({ ...prev, madeToOrder: e.target.checked }))}
+                          style={{ width: '18px', height: '18px', accentColor: '#9E0B0F' }}
+                        />
+                        <span>{t('admin_made_to_order')}</span>
+                      </label>
+
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                          {t('admin_production_time')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={t('admin_production_time_placeholder')}
+                          value={editForm.productionTime}
+                          onChange={(e) => setEditForm(prev => ({ ...prev, productionTime: e.target.value }))}
+                          className="input-field"
+                          style={{ padding: '8px 12px', fontSize: '13px' }}
+                        />
+                      </div>
                     </div>
 
                     {/* Modal Buttons */}

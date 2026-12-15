@@ -3,6 +3,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useOrderNotifications } from '../context/OrderNotificationsContext';
 import { getApiUrl, resolveAssetUrl } from '../config/api';
 import {
   getStoredOrders,
@@ -11,6 +12,18 @@ import {
   fetchCloudOrderById
 } from '../services/storageService';
 import { pushCloudOrder } from '../services/cloudOrdersService';
+import { BuyerProtectionBadge } from './BuyerProtectionBadge';
+import {
+  formatUzPhone,
+  isValidUzPhone,
+  isValidCustomerName,
+  getRemainingCooldownSeconds,
+  triggerOrderCooldown,
+  formatOrderNumber,
+  normalizeOrderStatus,
+  isCancelledStatus,
+  isCompletedStatus
+} from '../utils/orderHelpers';
 import confetti from 'canvas-confetti';
 import {
   ShoppingBag,
@@ -41,8 +54,15 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
   const { user, isLoggedIn, openAuthModal, getAuthHeaders } = useAuth();
   const { t, tProduct, tCategory } = useLanguage();
   const { formatPrice } = useCurrency();
+  const { registerClientOrder, getTranslatedOrderStatus } = useOrderNotifications();
 
-  const [phone, setPhone] = useState(user?.phone || '');
+  const [customerName, setCustomerName] = useState(() =>
+    user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : ''
+  );
+  const [phone, setPhone] = useState(() =>
+    user?.phone ? formatUzPhone(user.phone) : '+998 '
+  );
+  const [cooldownSec, setCooldownSec] = useState(getRemainingCooldownSeconds);
   const [address, setAddress] = useState('');
   const [showMap, setShowMap] = useState(false);
   const [coords, setCoords] = useState(null);
@@ -60,6 +80,27 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      const full = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+      if (full && !customerName) setCustomerName(full);
+      if (user.phone && phone.trim() === '+998') {
+        setPhone(formatUzPhone(user.phone));
+      }
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const syncCooldown = () => setCooldownSec(getRemainingCooldownSeconds());
+    syncCooldown();
+    const timer = setInterval(syncCooldown, 500);
+    window.addEventListener('ahk_order_cooldown_started', syncCooldown);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('ahk_order_cooldown_started', syncCooldown);
     };
   }, []);
   const [completedOrder, setCompletedOrder] = useState(() => {
@@ -165,7 +206,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       }
 
       if (cloudOrLocalOrder) {
-        if (cloudOrLocalOrder.status && cloudOrLocalOrder.status !== completedOrder.status) {
+        const statusChanged = cloudOrLocalOrder.status && cloudOrLocalOrder.status !== completedOrder.status;
+        const noteChanged = (cloudOrLocalOrder.adminNote || '') !== (completedOrder.adminNote || '');
+        if (statusChanged || noteChanged) {
           setCompletedOrder(prev => {
             const updated = { ...prev, ...cloudOrLocalOrder };
             try {
@@ -181,7 +224,10 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       const localFound = storedOrders.find(o => String(o.id) === String(completedOrder.id));
       if (!localFound) {
         dismissCompletedOrder();
-      } else if (localFound.status && localFound.status !== completedOrder.status) {
+      } else if (
+        (localFound.status && localFound.status !== completedOrder.status) ||
+        (localFound.adminNote || '') !== (completedOrder.adminNote || '')
+      ) {
         setCompletedOrder(prev => {
           const updated = { ...prev, ...localFound };
           try {
@@ -202,7 +248,7 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       clearInterval(interval);
       window.removeEventListener('ahk_orders_updated', onOrdersUpdated);
     };
-  }, [completedOrder?.id, completedOrder?.status, user?.id]);
+  }, [completedOrder?.id, completedOrder?.status, completedOrder?.adminNote, user?.id]);
 
   const finalizeOrderSuccess = (order) => {
     if (promoApplied) {
@@ -249,8 +295,25 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       return;
     }
 
-    if (!phone || !address) {
-      setErrorMessage('Пожалуйста, укажите контактный телефон и адрес доставки');
+    const remCooldown = getRemainingCooldownSeconds();
+    if (remCooldown > 0) {
+      setCooldownSec(remCooldown);
+      setErrorMessage(t('checkout_cooldown_msg').replace('{sec}', String(remCooldown)));
+      return;
+    }
+
+    if (!isValidCustomerName(customerName)) {
+      setErrorMessage(t('checkout_name_error'));
+      return;
+    }
+
+    if (!isValidUzPhone(phone)) {
+      setErrorMessage(t('checkout_phone_error'));
+      return;
+    }
+
+    if (!address || address.trim().length < 3) {
+      setErrorMessage(t('checkout_address_error'));
       return;
     }
 
@@ -266,9 +329,10 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
       }));
 
       const orderPayload = {
+        user_name: customerName.trim(),
         items: itemsPayload,
-        phone,
-        address,
+        phone: phone.trim(),
+        address: address.trim(),
         payment_method: paymentMethod,
         customer_notes: customerNotes,
         promo_code: promoApplied ? 'Ahk Factory' : null,
@@ -278,8 +342,13 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
       const order = createStoredOrder(orderPayload, user);
       const saveResult = await pushCloudOrder(order);
-      sendTelegramOrderNotification(saveResult.order || order).catch(() => {});
+      const savedOrder = saveResult.order || order;
+      registerClientOrder(savedOrder);
+      sendTelegramOrderNotification(savedOrder).catch(() => {});
       if (!isMountedRef.current) return;
+
+      triggerOrderCooldown();
+      setCooldownSec(30);
 
       if (!saveResult.synced) {
         try {
@@ -342,6 +411,12 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
   // SUCCESS SCREEN
   if (completedOrder) {
+    const normStatus = normalizeOrderStatus(completedOrder.status || 'Новый');
+    const isCancel = isCancelledStatus(normStatus);
+    const isDone = isCompletedStatus(normStatus);
+    const isReady = normStatus === 'Готов к доставке';
+    const isInProd = normStatus === 'В производстве (под заказ)' || normStatus === 'Подтверждён';
+
     return (
       <div style={{ padding: '80px 0', minHeight: '75vh', display: 'flex', alignItems: 'center' }}>
         <div className="container" style={{ maxWidth: '680px' }}>
@@ -358,20 +433,24 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                 width: '72px',
                 height: '72px',
                 borderRadius: '50%',
-                background: 'rgba(52, 211, 153, 0.15)',
-                border: '2px solid rgba(52, 211, 153, 0.4)',
+                background: isCancel ? 'rgba(239, 68, 68, 0.15)' : 'rgba(52, 211, 153, 0.15)',
+                border: `2px solid ${isCancel ? 'rgba(239, 68, 68, 0.45)' : 'rgba(52, 211, 153, 0.4)'}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto 24px auto'
               }}
             >
-              <CheckCircle2 size={38} color="#34D399" />
+              {isCancel ? (
+                <AlertTriangle size={36} color="#F87171" />
+              ) : (
+                <CheckCircle2 size={38} color="#34D399" />
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
               <span className="badge-pill badge-gold" style={{ fontSize: '13px', padding: '6px 14px' }}>
-                Заказ #{completedOrder.id}
+                {t('notif_order_prefix')} {formatOrderNumber(completedOrder.id)}
               </span>
               <span
                 className="badge-pill"
@@ -381,22 +460,22 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  background: (completedOrder.status === 'Доставлен' || completedOrder.status === 'Выполнен')
+                  background: isDone
                     ? 'rgba(52, 211, 153, 0.2)'
-                    : completedOrder.status === 'В доставке'
+                    : isReady
                     ? 'rgba(96, 165, 250, 0.2)'
-                    : completedOrder.status === 'В производстве'
+                    : isInProd
                     ? 'rgba(200, 155, 109, 0.2)'
-                    : completedOrder.status === 'Отменен'
+                    : isCancel
                     ? 'rgba(239, 68, 68, 0.2)'
                     : 'rgba(59, 130, 246, 0.2)',
-                  color: (completedOrder.status === 'Доставлен' || completedOrder.status === 'Выполнен')
+                  color: isDone
                     ? '#34D399'
-                    : completedOrder.status === 'В доставке'
+                    : isReady
                     ? '#93C5FD'
-                    : completedOrder.status === 'В производстве'
+                    : isInProd
                     ? 'var(--wood-light)'
-                    : completedOrder.status === 'Отменен'
+                    : isCancel
                     ? '#F87171'
                     : '#93C5FD',
                   border: '1px solid currentColor'
@@ -407,108 +486,126 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    backgroundColor: (completedOrder.status === 'Доставлен' || completedOrder.status === 'Выполнен')
+                    backgroundColor: isDone
                       ? '#34D399'
-                      : completedOrder.status === 'В доставке'
+                      : isReady
                       ? '#60A5FA'
-                      : completedOrder.status === 'В производстве'
+                      : isInProd
                       ? '#C89B6D'
-                      : completedOrder.status === 'Отменен'
+                      : isCancel
                       ? '#EF4444'
                       : '#3B82F6'
                   }}
                   className="animate-pulse"
                 />
-                СТАТУС: <strong>{(completedOrder.status || 'Новый').toUpperCase()}</strong>
+                <strong>{getTranslatedOrderStatus(normStatus).toUpperCase()}</strong>
               </span>
             </div>
 
+            {completedOrder.adminNote && (
+              <div
+                style={{
+                  background: isCancel ? 'rgba(239, 68, 68, 0.12)' : 'rgba(200, 155, 109, 0.12)',
+                  border: `1px solid ${isCancel ? 'rgba(239, 68, 68, 0.4)' : 'var(--border-accent)'}`,
+                  borderRadius: 'var(--radius-md)',
+                  padding: '12px 16px',
+                  marginBottom: '20px',
+                  textAlign: 'left',
+                  fontSize: '13px',
+                  color: isCancel ? '#FCA5A5' : 'var(--text-primary)'
+                }}
+              >
+                <strong>{isCancel ? t('notif_reason_prefix') : t('notif_comment_prefix')}</strong>{' '}
+                {completedOrder.adminNote}
+              </div>
+            )}
+
             {/* Visual Real-Time Timeline Stepper */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '8px',
-                margin: '16px auto 26px auto',
-                maxWidth: '520px'
-              }}
-            >
-              {[
-                {
-                  key: 'step_new',
-                  title: '1. Новый',
-                  desc: 'Заказ принят',
-                  isCurrent: (completedOrder.status || 'Новый') === 'Новый',
-                  isPast: ['В производстве', 'В доставке', 'Доставлен', 'Выполнен'].includes(completedOrder.status)
-                },
-                {
-                  key: 'step_production',
-                  title: completedOrder.status === 'В доставке' ? '2. В доставке' : '2. В производстве',
-                  desc: completedOrder.status === 'В доставке' ? 'Курьер везет заказ' : 'Сборка мастером',
-                  isCurrent: ['В производстве', 'В доставке'].includes(completedOrder.status),
-                  isPast: ['Доставлен', 'Выполнен'].includes(completedOrder.status)
-                },
-                {
-                  key: 'step_delivered',
-                  title: '3. Доставлен',
-                  desc: ['Доставлен', 'Выполнен'].includes(completedOrder.status) ? 'Вручен клиенту' : 'Ожидает вручения',
-                  isCurrent: ['Доставлен', 'Выполнен'].includes(completedOrder.status),
-                  isPast: false
-                }
-              ].map((step) => {
-                const isFinished = ['Доставлен', 'Выполнен'].includes(completedOrder.status);
-                const isDelivering = completedOrder.status === 'В доставке';
-                return (
-                  <div
-                    key={step.key}
-                    style={{
-                      padding: '12px 10px',
-                      borderRadius: '10px',
-                      background: step.isCurrent
-                        ? (isFinished
-                            ? 'rgba(52, 211, 153, 0.18)'
-                            : isDelivering
-                            ? 'rgba(96, 165, 250, 0.18)'
-                            : 'rgba(200, 155, 109, 0.18)')
-                        : step.isPast
-                        ? 'rgba(52, 211, 153, 0.1)'
-                        : 'rgba(255, 255, 255, 0.03)',
-                      border: step.isCurrent
-                        ? (isFinished
-                            ? '1px solid #34D399'
-                            : isDelivering
-                            ? '1px solid #60A5FA'
-                            : '1px solid var(--wood-light)')
-                        : step.isPast
-                        ? '1px solid rgba(52, 211, 153, 0.4)'
-                        : '1px solid var(--border-subtle)',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
+            {!isCancel && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '8px',
+                  margin: '16px auto 26px auto',
+                  maxWidth: '520px'
+                }}
+              >
+                {[
+                  {
+                    key: 'step_new',
+                    title: `1. ${t('status_new')}`,
+                    desc: normStatus === 'Подтверждён' ? t('status_confirmed') : 'Принят в работу',
+                    isCurrent: ['Новый', 'Подтверждён'].includes(normStatus),
+                    isPast: ['В производстве (под заказ)', 'Готов к доставке', 'Выполнен'].includes(normStatus)
+                  },
+                  {
+                    key: 'step_production',
+                    title: isReady ? `2. ${t('status_ready_delivery')}` : `2. ${t('status_in_prod')}`,
+                    desc: isReady ? 'Готово к отправке' : 'Сборка мастером',
+                    isCurrent: ['В производстве (под заказ)', 'Готов к доставке'].includes(normStatus),
+                    isPast: isDone
+                  },
+                  {
+                    key: 'step_delivered',
+                    title: `3. ${t('status_done')}`,
+                    desc: isDone ? 'Вручен клиенту' : 'Ожидает вручения',
+                    isCurrent: isDone,
+                    isPast: false
+                  }
+                ].map((step) => {
+                  return (
                     <div
+                      key={step.key}
                       style={{
-                        fontSize: '12px',
-                        fontWeight: '700',
-                        color: step.isCurrent
-                          ? (isFinished
-                              ? '#34D399'
-                              : isDelivering
-                              ? '#93C5FD'
-                              : 'var(--wood-light)')
+                        padding: '12px 10px',
+                        borderRadius: '10px',
+                        background: step.isCurrent
+                          ? (isDone
+                              ? 'rgba(52, 211, 153, 0.18)'
+                              : isReady
+                              ? 'rgba(96, 165, 250, 0.18)'
+                              : 'rgba(200, 155, 109, 0.18)')
                           : step.isPast
-                          ? '#34D399'
-                          : 'var(--text-muted)'
+                          ? 'rgba(52, 211, 153, 0.1)'
+                          : 'rgba(255, 255, 255, 0.03)',
+                        border: step.isCurrent
+                          ? (isDone
+                              ? '1px solid #34D399'
+                              : isReady
+                              ? '1px solid #60A5FA'
+                              : '1px solid var(--wood-light)')
+                          : step.isPast
+                          ? '1px solid rgba(52, 211, 153, 0.4)'
+                          : '1px solid var(--border-subtle)',
+                        transition: 'all 0.3s ease'
                       }}
                     >
-                      {step.isPast ? `✓ ${step.title}` : step.title}
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: '700',
+                          color: step.isCurrent
+                            ? (isDone
+                                ? '#34D399'
+                                : isReady
+                                ? '#93C5FD'
+                                : 'var(--wood-light)')
+                            : step.isPast
+                            ? '#34D399'
+                            : 'var(--text-muted)'
+                        }}
+                      >
+                        {step.isPast ? `✓ ${step.title}` : step.title}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                        {step.desc}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
-                      {step.desc}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
 
             <h1
               className="serif-title"
@@ -817,6 +914,19 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                           {t('custom_badge_cart')}
                         </span>
                       )}
+                      {item.madeToOrder && (
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '1px 6px',
+                            background: 'rgba(158, 11, 15, 0.85)',
+                            color: '#FFFFFF'
+                          }}
+                        >
+                          {t('badge_made_to_order_prefix')} • {item.productionTime || t('default_production_time')}
+                        </span>
+                      )}
                     </div>
 
                     <h4 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-heading)', marginBottom: '4px' }}>
@@ -978,6 +1088,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                 <span>✕ {errorMessage}</span>
               </div>
             ) : null}
+
+            {/* Buyer Protection Guarantee Block */}
+            <BuyerProtectionBadge />
           </div>
 
           {/* =================================================== */}
@@ -1065,6 +1178,25 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
               <form onSubmit={handleCheckout} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                    {t('checkout_name')}
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <User size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+                    <input
+                      type="text"
+                      required
+                      placeholder={t('checkout_name_placeholder')}
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="input-field"
+                      style={{ paddingLeft: '40px' }}
+                      disabled={!isLoggedIn}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                     {t('checkout_phone')}
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -1072,9 +1204,9 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
                     <input
                       type="tel"
                       required
-                      placeholder="+998 (90) 123-45-67"
+                      placeholder="+998 XX XXX XX XX"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => setPhone((prev) => formatUzPhone(e.target.value, prev))}
                       className="input-field"
                       style={{ paddingLeft: '40px' }}
                       disabled={!isLoggedIn}
@@ -1300,21 +1432,26 @@ export const CartCheckoutPage = ({ setActivePage, openMyOrders }) => {
 
                 <button
                   type="submit"
-                  disabled={loading || retryingSync}
+                  disabled={loading || retryingSync || cooldownSec > 0}
                   className="btn-primary"
                   style={{
                     width: '100%',
                     padding: '16px',
                     fontSize: '16px',
                     marginTop: '8px',
-                    opacity: !isLoggedIn || loading || retryingSync ? 0.7 : 1,
-                    cursor: loading || retryingSync ? 'wait' : 'pointer'
+                    opacity: !isLoggedIn || loading || retryingSync || cooldownSec > 0 ? 0.7 : 1,
+                    cursor: loading || retryingSync || cooldownSec > 0 ? 'not-allowed' : 'pointer'
                   }}
                 >
                   {loading ? (
                     <>
                       <RefreshCw size={18} className="animate-spin" />
-                      <span>Отправка заказа...</span>
+                      <span>{t('checkout_loading')}</span>
+                    </>
+                  ) : cooldownSec > 0 ? (
+                    <>
+                      <Clock size={18} />
+                      <span>{t('checkout_cooldown_btn').replace('{sec}', String(cooldownSec))}</span>
                     </>
                   ) : !isLoggedIn ? (
                     <>

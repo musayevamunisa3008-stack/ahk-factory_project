@@ -1,6 +1,8 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { Sparkles, MapPin, Phone, Mail, Clock, ShieldCheck, Award } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
+import { InstagramLink } from './InstagramLink';
 
 export const Footer = ({ setActivePage }) => {
   const { t } = useLanguage();
@@ -25,39 +27,17 @@ export const Footer = ({ setActivePage }) => {
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: 'linear-gradient(135deg, #E0B68A 0%, #C89B6D 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Sparkles size={18} color="#0C0D0F" />
-              </div>
-              <span
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: '19px',
-                  fontWeight: '800',
-                  color: 'var(--text-heading)',
-                  letterSpacing: '0.06em'
-                }}
-              >
-                Ahk Factory
-              </span>
+            <div style={{ marginBottom: '14px' }}>
+              <BrandLogo size={42} showText={true} subtitle={t('brand_sub')} />
             </div>
             <p style={{ fontSize: '13px', lineHeight: '1.6', color: 'var(--text-muted)', marginBottom: '14px' }}>
               {t('footer_text')}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--wood-light)', fontSize: '13px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--wood-light)', fontSize: '13px', marginBottom: '14px' }}>
               <ShieldCheck size={16} />
               <span>{t('warranty_val')}</span>
             </div>
+            <InstagramLink variant="pill" />
           </div>
 
           <div>
@@ -86,7 +66,7 @@ export const Footer = ({ setActivePage }) => {
 
           <div>
             <h4 style={{ color: 'var(--text-heading)', fontSize: '15px', fontWeight: '600', marginBottom: '14px' }}>
-              {t('nav_about')}
+              {t('footer_contacts_title')}
             </h4>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
               <li style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
@@ -110,7 +90,7 @@ export const Footer = ({ setActivePage }) => {
 
           <div>
             <h4 style={{ color: 'var(--text-heading)', fontSize: '15px', fontWeight: '600', marginBottom: '14px' }}>
-              Стандарты качества
+              {t('footer_quality_title')}
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -142,7 +122,7 @@ export const Footer = ({ setActivePage }) => {
             color: 'var(--text-muted)'
           }}
         >
-          <div>© {new Date().getFullYear()} Ahk Factory. {t('footer_rights')}</div>
+          <div>© {new Date().getFullYear()} AHK FACTORY. {t('footer_rights')}</div>
           <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span>Политика конфиденциальности</span>
             <span>Договор оферты</span>

@@ -3,8 +3,45 @@ import { FIREBASE_URL, FIREBASE_ORDERS_ENDPOINT, isFirebaseConfigured } from '..
 const ORDERS_CACHE_KEY = 'ahk_orders';
 const LEGACY_ORDERS_KEY = 'ahk_orders_db';
 const DELETED_IDS_KEY = 'ahk_deleted_order_ids';
+export const CLIENT_ORDER_IDS_KEY = 'ahk_client_order_ids';
+export const ORDER_SNAPSHOTS_KEY = 'ahk_order_snapshots';
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 500;
+
+export const getClientOrderIds = () => {
+  try {
+    const raw = localStorage.getItem(CLIENT_ORDER_IDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    }
+  } catch {}
+  return [];
+};
+
+export const registerClientOrderId = (orderId, initialOrder = null) => {
+  if (orderId === undefined || orderId === null) return;
+  const idStr = String(orderId);
+  try {
+    const current = getClientOrderIds();
+    if (!current.includes(idStr)) {
+      const next = [idStr, ...current].slice(0, 100);
+      localStorage.setItem(CLIENT_ORDER_IDS_KEY, JSON.stringify(next));
+    }
+    if (initialOrder) {
+      const snapRaw = localStorage.getItem(ORDER_SNAPSHOTS_KEY);
+      const snaps = snapRaw ? JSON.parse(snapRaw) : {};
+      if (!snaps[idStr]) {
+        snaps[idStr] = {
+          status: initialOrder.status || 'Новый',
+          adminNote: initialOrder.adminNote || '',
+          updatedAt: initialOrder.updatedAt || initialOrder.created_at || ''
+        };
+        localStorage.setItem(ORDER_SNAPSHOTS_KEY, JSON.stringify(snaps));
+      }
+    }
+  } catch {}
+};
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -30,6 +67,10 @@ const normalizeOrder = (order) => {
     items: Array.isArray(parsedItems) ? parsedItems : [],
     logistics_notes: noteVal,
     note: order.note ?? noteVal,
+    adminNote: order.adminNote ?? order.admin_note ?? '',
+    updatedAt: order.updatedAt ?? order.updated_at ?? '',
+    isCustomOrder: Boolean(order.isCustomOrder || order.is_custom_order),
+    customProject: order.customProject || null,
     total_price: Number(order.total_price) || 0,
     delivery_fee: Number(order.delivery_fee) || 0
   };
@@ -102,6 +143,15 @@ const sanitizeOrderForFirebase = (order) => {
           ? '/images/table-walnut.jpg'
           : item.image_url || ''
     }));
+  }
+  if (clean.customProject && clean.customProject.referencePhoto) {
+    const refPhoto = String(clean.customProject.referencePhoto);
+    if (refPhoto.startsWith('data:') && refPhoto.length > 350000) {
+      clean.customProject = {
+        ...clean.customProject,
+        referencePhoto: ''
+      };
+    }
   }
   return clean;
 };
@@ -299,13 +349,16 @@ export const fetchCloudOrderById = async (orderId) => {
   return { order: localFound, deleted: !localFound, fromCloud: false };
 };
 
-export const updateCloudOrderStatus = async (orderId, status, note) => {
+export const updateCloudOrderStatus = async (orderId, status, note, adminNote) => {
   const updatedAt = new Date().toISOString();
   const patch = { updatedAt };
   if (status !== undefined) patch.status = status;
   if (note !== undefined) {
     patch.note = note;
     patch.logistics_notes = note;
+  }
+  if (adminNote !== undefined) {
+    patch.adminNote = adminNote;
   }
 
   const currentLocal = readLocalOrders();

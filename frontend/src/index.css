@@ -1056,3 +1056,13 @@ footer {
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
+
+@media (max-width: 400px) {
+  .container {
+    padding: 0 10px;
+  }
+  .header-inner {
+    height: 52px;
+    gap: 6px;
+  }
+}

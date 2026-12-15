@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getApiUrl } from '../config/api';
+import { BrandLogo } from './BrandLogo';
 import {
   X,
   Lock,
@@ -11,7 +12,6 @@ import {
   AlertCircle,
   ArrowRight,
   RotateCw,
-  KeyRound,
   Eye,
   EyeOff,
   Clock,
@@ -233,30 +233,25 @@ export const AuthModal = () => {
 
         {/* Brand Accent Icon */}
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '48px',
-              height: '48px',
-              borderRadius: '14px',
-              background: isLocked
-                ? 'rgba(239, 68, 68, 0.15)'
-                : 'linear-gradient(135deg, rgba(224, 182, 138, 0.2) 0%, rgba(200, 155, 109, 0.08) 100%)',
-              border: isLocked
-                ? '1px solid rgba(239, 68, 68, 0.4)'
-                : '1px solid rgba(200, 155, 109, 0.3)',
-              boxShadow: isLocked
-                ? '0 4px 20px rgba(239, 68, 68, 0.25)'
-                : '0 4px 20px rgba(200, 155, 109, 0.15)',
-              marginBottom: '10px'
-            }}
-          >
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
             {isLocked ? (
-              <ShieldAlert size={26} color="#F87171" />
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '54px',
+                  height: '54px',
+                  borderRadius: '50%',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  boxShadow: '0 4px 20px rgba(239, 68, 68, 0.25)'
+                }}
+              >
+                <ShieldAlert size={26} color="#F87171" />
+              </div>
             ) : (
-              <KeyRound size={24} color="var(--wood-light)" />
+              <BrandLogo size={56} showText={false} />
             )}
           </div>
 

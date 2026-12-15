@@ -31,7 +31,7 @@ export const CartProvider = ({ children }) => {
   };
 
   const addToCart = (product, qty = 1, customization = null) => {
-    if (product.in_stock === false) {
+    if (product.in_stock === false && !product.madeToOrder) {
       showToast(`«${product.title}» временно нет в наличии`, 'warning');
       return;
     }
@@ -67,6 +67,8 @@ export const CartProvider = ({ children }) => {
             image_url: (isCustom && customization.image_url) ? customization.image_url : product.image_url,
             category: product.category,
             quantity: qty,
+            madeToOrder: Boolean(product.madeToOrder),
+            productionTime: product.productionTime || '',
             is_custom: isCustom,
             custom_dimensions: isCustom ? (customization.custom_dimensions || product.dimensions) : null,
             wood_finish: isCustom ? (customization.wood_finish || product.wood_type || null) : (product.wood_type || null),
@@ -77,8 +79,8 @@ export const CartProvider = ({ children }) => {
       }
     });
 
-    if (isCustom) {
-      showToast(`«${product.title}» (индивидуальный заказ) добавлен в корзину!`);
+    if (isCustom || product.madeToOrder) {
+      showToast(`«${product.title}» (под заказ) добавлен в корзину!`);
     } else {
       showToast(`«${product.title}» добавлен в корзину!`);
     }

@@ -18,7 +18,13 @@ export const AuthProvider = ({ children }) => {
   });
 
   const [token, setToken] = useState(() => localStorage.getItem('furniture_token') || null);
-  const [adminToken, setAdminToken] = useState(() => localStorage.getItem('furniture_admin_token') || null);
+  const [adminToken, setAdminToken] = useState(() => {
+    try {
+      return sessionStorage.getItem('furniture_admin_token') || null;
+    } catch {
+      return null;
+    }
+  });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalInitialTab, setAuthModalInitialTab] = useState('login'); // 'login' | 'register'
   const [authSuccessCallback, setAuthSuccessCallback] = useState(null);
@@ -29,7 +35,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const getAdminHeaders = () => {
-    const currentToken = adminToken || localStorage.getItem('furniture_admin_token') || 'Ahk123';
+    let currentToken = adminToken;
+    try {
+      currentToken = currentToken || sessionStorage.getItem('furniture_admin_token') || 'Ahk123';
+    } catch {
+      currentToken = currentToken || 'Ahk123';
+    }
     return {
       Authorization: `Bearer ${currentToken}`,
       'X-Admin-Key': 'Ahk123'
@@ -156,13 +167,15 @@ export const AuthProvider = ({ children }) => {
     setAuthSuccessCallback(null);
   };
 
-  // Admin Login - Ahk123
+  // Admin Login - Ahk123 (Session stored strictly in sessionStorage)
   const loginAdmin = async (password) => {
     if (password === 'Ahk123') {
       const fallbackToken = 'ahk_admin_token_master';
       setAdminToken(fallbackToken);
-      localStorage.setItem('furniture_admin_token', fallbackToken);
-      localStorage.setItem('ahk_admin_authenticated', 'true');
+      try {
+        sessionStorage.setItem('furniture_admin_token', fallbackToken);
+        sessionStorage.setItem('ahk_admin_authenticated', 'true');
+      } catch {}
     }
 
     try {
@@ -175,7 +188,10 @@ export const AuthProvider = ({ children }) => {
         const data = await safeParseJson(res);
         if (data.adminToken) {
           setAdminToken(data.adminToken);
-          localStorage.setItem('furniture_admin_token', data.adminToken);
+          try {
+            sessionStorage.setItem('furniture_admin_token', data.adminToken);
+            sessionStorage.setItem('ahk_admin_authenticated', 'true');
+          } catch {}
           return true;
         }
       } else if (res.status === 423) {
@@ -200,7 +216,12 @@ export const AuthProvider = ({ children }) => {
   // Admin Logout
   const logoutAdmin = () => {
     setAdminToken(null);
-    localStorage.removeItem('furniture_admin_token');
+    try {
+      sessionStorage.removeItem('furniture_admin_token');
+      sessionStorage.removeItem('ahk_admin_authenticated');
+      localStorage.removeItem('furniture_admin_token');
+      localStorage.removeItem('ahk_admin_authenticated');
+    } catch {}
   };
 
   return (

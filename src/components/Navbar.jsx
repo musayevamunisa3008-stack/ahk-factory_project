@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -6,6 +6,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useDeviceMode } from '../context/DeviceModeContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOrderNotifications } from '../context/OrderNotificationsContext';
+import { BrandLogo } from './BrandLogo';
+import { formatOrderNumber, isCancelledStatus } from '../utils/orderHelpers';
 import {
   ShoppingBag,
   Heart,
@@ -14,11 +17,13 @@ import {
   LogOut,
   Package,
   ChevronDown,
-  Sparkles,
   Smartphone,
   Monitor,
   Sun,
-  Moon
+  Moon,
+  Bell,
+  CheckCheck,
+  Trash2
 } from 'lucide-react';
 
 export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
@@ -29,9 +34,38 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
   const { currency, setCurrency, formatPrice } = useCurrency();
   const { isMobile, toggleDeviceMode } = useDeviceMode();
   const { isDark, toggleTheme } = useTheme();
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    clearNotifications,
+    getTranslatedOrderStatus
+  } = useOrderNotifications();
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
+
+  const notifRef = useRef(null);
+  const langRef = useRef(null);
+  const userRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifDropdownOpen(false);
+      }
+      if (langRef.current && !langRef.current.contains(e.target)) {
+        setLangDropdownOpen(false);
+      }
+      if (userRef.current && !userRef.current.contains(e.target)) {
+        setUserDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const languages = [
     { code: 'uz', label: "O'zbekcha", flag: '🇺🇿' },
@@ -42,6 +76,23 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
 
   const currentLangObj = languages.find((l) => l.code === lang) || languages[1];
 
+  const formatNotifTime = (isoStr) => {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      const now = new Date();
+      const sameDay =
+        d.getDate() === now.getDate() &&
+        d.getMonth() === now.getMonth() &&
+        d.getFullYear() === now.getFullYear();
+      const timePart = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (sameDay) return timePart;
+      return `${d.toLocaleDateString()} ${timePart}`;
+    } catch {
+      return '';
+    }
+  };
+
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -51,70 +102,17 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
             cursor: 'pointer',
             userSelect: 'none',
             flexShrink: 0,
             minWidth: 0
           }}
         >
-          <div
-            className="desktop-only"
-            style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #E0B68A 0%, #C89B6D 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 15px rgba(200, 155, 109, 0.3)',
-              flexShrink: 0
-            }}
-          >
-            <Sparkles size={20} color="#0C0D0F" />
+          <div className="desktop-only" style={{ display: 'flex', alignItems: 'center' }}>
+            <BrandLogo size={42} showText={true} subtitle={t('brand_sub')} />
           </div>
-          <div
-            className="mobile-only"
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              background: 'linear-gradient(135deg, #E0B68A 0%, #C89B6D 100%)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
-            <Sparkles size={15} color="#0C0D0F" />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div
-              className="navbar-brand-title"
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontWeight: '800',
-                letterSpacing: '0.04em',
-                color: 'var(--text-heading)',
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap'
-              }}
-            >
-              <span className="desktop-only" style={{ fontSize: '21px' }}>Ahk Factory</span>
-              <span className="mobile-only" style={{ fontSize: '15px' }}>Ahk Factory</span>
-            </div>
-            <div
-              className="desktop-only"
-              style={{
-                fontSize: '11px',
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--wood-light)',
-                fontWeight: '500'
-              }}
-            >
-              {t('brand_sub')}
-            </div>
+          <div className="mobile-only" style={{ alignItems: 'center' }}>
+            <BrandLogo size={34} showText={false} />
           </div>
         </div>
 
@@ -293,9 +291,13 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
           </div>
 
           {/* Language Selector Dropdown */}
-          <div style={{ position: 'relative' }}>
+          <div ref={langRef} style={{ position: 'relative' }}>
             <button
-              onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+              onClick={() => {
+                setLangDropdownOpen(!langDropdownOpen);
+                setNotifDropdownOpen(false);
+                setUserDropdownOpen(false);
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -383,6 +385,226 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
           >
             {isDark ? <Sun size={14} /> : <Moon size={14} />}
           </button>
+
+          {/* Real-time Order Notifications Bell (Desktop & Mobile) */}
+          <div ref={notifRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setNotifDropdownOpen((prev) => !prev);
+                setLangDropdownOpen(false);
+                setUserDropdownOpen(false);
+              }}
+              aria-label={t('notif_title')}
+              title={t('notif_title')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '32px',
+                height: '32px',
+                borderRadius: '999px',
+                background: unreadCount > 0 ? 'rgba(158, 11, 15, 0.16)' : 'var(--bg-surface-subtle)',
+                border: `1px solid ${unreadCount > 0 ? 'rgba(158, 11, 15, 0.55)' : 'var(--border-subtle)'}`,
+                color: unreadCount > 0 ? '#F87171' : 'var(--wood-light)',
+                cursor: 'pointer',
+                position: 'relative',
+                flexShrink: 0
+              }}
+            >
+              <Bell size={15} />
+              {unreadCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-4px',
+                    right: '-4px',
+                    minWidth: '16px',
+                    height: '16px',
+                    padding: '0 4px',
+                    borderRadius: '999px',
+                    background: '#9E0B0F',
+                    color: '#FFFFFF',
+                    fontSize: '10px',
+                    fontWeight: '800',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                    border: '1.5px solid var(--bg-card)'
+                  }}
+                >
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifDropdownOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  right: 0,
+                  width: 'min(336px, calc(100vw - 24px))',
+                  maxHeight: '420px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-accent)',
+                  borderRadius: 'var(--radius-md)',
+                  boxShadow: 'var(--shadow-elevated)',
+                  zIndex: 1200,
+                  overflow: 'hidden'
+                }}
+              >
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
+                  }}
+                >
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-heading)' }}>
+                    {t('notif_title')}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllAsRead}
+                        title={t('notif_mark_all')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--wood-light)',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <CheckCheck size={13} />
+                        <span>{t('notif_mark_all')}</span>
+                      </button>
+                    )}
+                    {notifications.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearNotifications}
+                        title={t('notif_clear')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer',
+                          padding: '2px',
+                          display: 'inline-flex'
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ overflowY: 'auto', maxHeight: '340px', padding: '8px' }}>
+                  {notifications.length === 0 ? (
+                    <div style={{ padding: '26px 14px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                      {t('notif_empty')}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {notifications.map((n) => {
+                        const isCancel = isCancelledStatus(n.status);
+                        const orderNum = formatOrderNumber(n.orderId);
+                        const statusText = getTranslatedOrderStatus(n.status);
+
+                        return (
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              markAsRead(n.id);
+                              setNotifDropdownOpen(false);
+                              openMyOrders();
+                            }}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: '10px',
+                              cursor: 'pointer',
+                              background: n.read
+                                ? 'var(--bg-surface-subtle)'
+                                : isCancel
+                                ? 'rgba(239, 68, 68, 0.1)'
+                                : 'rgba(200, 155, 109, 0.12)',
+                              border: `1px solid ${
+                                !n.read
+                                  ? isCancel
+                                    ? 'rgba(239, 68, 68, 0.4)'
+                                    : 'var(--border-accent)'
+                                  : 'var(--border-subtle)'
+                              }`
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
+                              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-heading)' }}>
+                                {t('notif_order_prefix')} {orderNum}
+                              </span>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                {formatNotifTime(n.createdAt)}
+                              </span>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: n.adminNote ? '6px' : 0 }}>
+                              <span
+                                className="badge-pill"
+                                style={{
+                                  fontSize: '10px',
+                                  padding: '2px 7px',
+                                  background: isCancel ? 'rgba(239, 68, 68, 0.2)' : 'rgba(52, 211, 153, 0.16)',
+                                  color: isCancel ? '#F87171' : '#34D399',
+                                  border: '1px solid currentColor'
+                                }}
+                              >
+                                {statusText}
+                              </span>
+                              {!n.read && (
+                                <span
+                                  style={{
+                                    width: '7px',
+                                    height: '7px',
+                                    borderRadius: '50%',
+                                    background: '#9E0B0F'
+                                  }}
+                                />
+                              )}
+                            </div>
+
+                            {n.adminNote && (
+                              <div
+                                style={{
+                                  fontSize: '12px',
+                                  lineHeight: 1.4,
+                                  color: isCancel ? '#FCA5A5' : 'var(--text-secondary)'
+                                }}
+                              >
+                                <strong>{isCancel ? t('notif_reason_prefix') : t('notif_comment_prefix')}</strong>{' '}
+                                {n.adminNote}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Desktop Favorites Button */}
           <button
@@ -485,9 +707,13 @@ export const Navbar = ({ activePage, setActivePage, openMyOrders }) => {
 
           {/* Desktop User Profile / Login */}
           {isLoggedIn ? (
-            <div className="desktop-only" style={{ position: 'relative' }}>
+            <div ref={userRef} className="desktop-only" style={{ position: 'relative' }}>
               <button
-                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                onClick={() => {
+                  setUserDropdownOpen(!userDropdownOpen);
+                  setNotifDropdownOpen(false);
+                  setLangDropdownOpen(false);
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

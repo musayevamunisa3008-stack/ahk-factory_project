@@ -9,8 +9,11 @@ import {
   fetchCloudOrderById as fetchFirebaseOrderById,
   pushCloudOrder,
   updateCloudOrderStatus,
-  deleteCloudOrder
+  deleteCloudOrder,
+  registerClientOrderId,
+  getClientOrderIds
 } from './cloudOrdersService';
+import { isActiveOrderStatus, isCancelledStatus } from '../utils/orderHelpers';
 
 const STORAGE_KEYS = {
   PRODUCTS: 'ahk_products_db',
@@ -92,6 +95,8 @@ export const addStoredProduct = (productData) => {
     ...productData,
     id: maxId + 1,
     in_stock: productData.in_stock !== false,
+    madeToOrder: Boolean(productData.madeToOrder),
+    productionTime: productData.productionTime || (productData.madeToOrder ? '7–14 рабочих дней' : ''),
     created_at: new Date().toISOString()
   };
   const updated = [newProduct, ...current];
@@ -158,6 +163,8 @@ export const filterUserOrders = (orders, user) => {
   const uPhone = (user.phone || '').replace(/\D/g, '');
 
   return orders.filter((o) => {
+    const clientIds = getClientOrderIds();
+    if (clientIds.includes(String(o.id))) return true;
     if (uId && String(o.user_id) === uId) return true;
     if (uEmail && (o.user_email || '').toLowerCase() === uEmail) return true;
     if (uPhone && (o.phone || '').replace(/\D/g, '') === uPhone) return true;
@@ -239,27 +246,33 @@ export const sendTelegramOrderNotification = async (order) => {
 export const createStoredOrder = (orderData, user) => {
   const allOrders = getStoredOrders();
   const orderId = Math.floor(100000 + Math.random() * 900000);
-  const fullName = user
-    ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Покупатель'
-    : 'Покупатель';
+  const fullName =
+    (orderData.user_name && orderData.user_name.trim()) ||
+    (user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '') ||
+    'Покупатель';
+  const nowIso = new Date().toISOString();
 
   const newOrder = {
     id: orderId,
     user_id: user?.id || `guest_${Date.now()}`,
     user_name: fullName,
-    user_email: user?.email || '',
+    user_email: orderData.user_email || user?.email || '',
     phone: orderData.phone || user?.phone || '',
     address: orderData.address || '',
     payment_method: orderData.payment_method || 'При получении',
     customer_notes: orderData.customer_notes || '',
     logistics_notes: '',
+    adminNote: orderData.adminNote || '',
+    updatedAt: nowIso,
+    isCustomOrder: Boolean(orderData.isCustomOrder),
+    customProject: orderData.customProject || null,
     promo_code: orderData.promo_code || null,
     delivery_fee: Number(orderData.delivery_fee) || 0,
     total_price: Number(orderData.total_price) || 0,
     status: 'Новый',
     synced: false,
     _pendingSync: true,
-    created_at: new Date().toISOString(),
+    created_at: nowIso,
     items: Array.isArray(orderData.items)
       ? orderData.items.map((item) => ({
           product_id: item.product_id || item.id,
@@ -270,7 +283,9 @@ export const createStoredOrder = (orderData, user) => {
           wood_finish: item.wood_finish || '',
           fabric_type: item.fabric_type || '',
           custom_notes: item.custom_notes || '',
-          is_custom: Boolean(item.is_custom),
+          is_custom: Boolean(item.is_custom || orderData.isCustomOrder),
+          madeToOrder: Boolean(item.madeToOrder),
+          productionTime: item.productionTime || '',
           image_url: item.image_url || item.image || ''
         }))
       : []
@@ -278,6 +293,7 @@ export const createStoredOrder = (orderData, user) => {
 
   const updatedOrders = [newOrder, ...allOrders];
   writeOrdersCache(updatedOrders);
+  registerClientOrderId(newOrder.id, newOrder);
 
   try {
     if (user?.id) {
@@ -345,8 +361,8 @@ export const updateStoredOrderStatus = (orderId, newStatus) => {
   return updatedOrder;
 };
 
-export const updateOrderStatusInCloud = async (orderId, newStatus) => {
-  return await updateCloudOrderStatus(orderId, newStatus, undefined);
+export const updateOrderStatusInCloud = async (orderId, newStatus, adminNote) => {
+  return await updateCloudOrderStatus(orderId, newStatus, undefined, adminNote);
 };
 
 export const updateStoredOrderLogistics = (orderId, notes) => {
@@ -480,12 +496,10 @@ export const getComputedAdminStats = (ordersList = null) => {
   const users = getStoredUsers();
 
   const totalRevenue = orders
-    .filter((o) => o.status !== 'Отменен')
+    .filter((o) => !isCancelledStatus(o.status))
     .reduce((sum, o) => sum + (Number(o.total_price) || 0), 0);
 
-  const activeOrdersCount = orders.filter((o) =>
-    ['Новый', 'В производстве', 'В доставке'].includes(o.status)
-  ).length;
+  const activeOrdersCount = orders.filter((o) => isActiveOrderStatus(o.status)).length;
 
   return {
     totalRevenue,
