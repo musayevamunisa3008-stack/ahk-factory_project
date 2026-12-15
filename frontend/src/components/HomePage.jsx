@@ -13,7 +13,8 @@ import {
   Hammer,
   TreeDeciduous,
   Eye,
-  ShoppingBag
+  ShoppingBag,
+  Clock
 } from 'lucide-react';
 
 export const HomePage = ({
@@ -473,36 +474,36 @@ export const HomePage = ({
                       }}
                     />
 
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: '8px',
-                        left: '8px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '4px',
-                        maxWidth: 'calc(100% - 54px)'
-                      }}
-                    >
-                      {p.badge && (
-                        <span className="badge-pill badge-gold" style={{ fontSize: '10px', padding: '2px 7px' }}>
-                          {p.badge}
-                        </span>
-                      )}
-                      <span
-                        className="badge-pill"
+                    {p.badge && (
+                      <div
                         style={{
-                          fontSize: '10px',
-                          padding: '2px 7px',
-                          background: 'rgba(158, 11, 15, 0.88)',
-                          color: '#FFFFFF',
-                          border: '1px solid rgba(255, 255, 255, 0.25)'
+                          position: 'absolute',
+                          top: '8px',
+                          left: '8px',
+                          zIndex: 5,
+                          maxWidth: 'calc(100% - 46px)'
                         }}
                       >
-                        {t('badge_only_made_to_order')}
-                        {rawP.productionTime ? ` • ${rawP.productionTime}` : ''}
-                      </span>
-                    </div>
+                        <span
+                          className="badge-pill"
+                          style={{
+                            fontSize: '10px',
+                            padding: '3px 8px',
+                            background: 'rgba(15, 15, 15, 0.72)',
+                            backdropFilter: 'blur(4px)',
+                            WebkitBackdropFilter: 'blur(4px)',
+                            color: '#F8F6F2',
+                            border: '1px solid rgba(255, 255, 255, 0.16)',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {p.badge}
+                        </span>
+                      </div>
+                    )}
 
                     <button
                       onClick={() => onQuickView(rawP)}
@@ -536,6 +537,23 @@ export const HomePage = ({
                         {p.category} • {p.dimensions}
                       </div>
                       <h3 className="product-card-title" onClick={handleOpen} style={{ cursor: 'pointer' }}>{p.title}</h3>
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          color: '#E08A8E',
+                          marginBottom: '4px',
+                          lineHeight: 1.3
+                        }}
+                      >
+                        <Clock size={12} style={{ flexShrink: 0 }} />
+                        <span>
+                          {t('badge_made_to_order_prefix')} • {rawP.productionTime || t('default_production_time')}
+                        </span>
+                      </div>
                       <p className="product-card-material">{p.material}</p>
                     </div>
 

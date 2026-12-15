@@ -23,7 +23,8 @@ import {
   Check,
   Edit3,
   Heart,
-  ArrowRight
+  ArrowRight,
+  Clock
 } from 'lucide-react';
 
 export const QuickViewModal = ({
@@ -184,30 +185,34 @@ export const QuickViewModal = ({
               }}
             />
 
-            <div
-              style={{
-                position: 'absolute',
-                top: '18px',
-                left: '18px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-                zIndex: 2
-              }}
-            >
-              {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-              <span
-                className="badge-pill"
+            {item.badge && (
+              <div
                 style={{
-                  background: 'rgba(158, 11, 15, 0.9)',
-                  color: '#FFFFFF',
-                  border: '1px solid rgba(255, 255, 255, 0.25)'
+                  position: 'absolute',
+                  top: '18px',
+                  left: '18px',
+                  maxWidth: 'calc(100% - 60px)',
+                  zIndex: 2
                 }}
               >
-                {t('badge_only_made_to_order')}
-                {product.productionTime ? ` • ${product.productionTime}` : ''}
-              </span>
-            </div>
+                <span
+                  className="badge-pill"
+                  style={{
+                    background: 'rgba(15, 15, 15, 0.72)',
+                    backdropFilter: 'blur(4px)',
+                    WebkitBackdropFilter: 'blur(4px)',
+                    color: '#F8F6F2',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {item.badge}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Customizer & Details */}
@@ -277,6 +282,27 @@ export const QuickViewModal = ({
                     {formatPrice(item.old_price)}
                   </span>
                 )}
+              </div>
+
+              <div style={{ marginBottom: '18px' }}>
+                <span
+                  className="badge-pill"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: 'rgba(158, 11, 15, 0.16)',
+                    color: '#F29CA0',
+                    border: '1px solid rgba(158, 11, 15, 0.42)',
+                    padding: '5px 11px',
+                    fontSize: '12px'
+                  }}
+                >
+                  <Clock size={13} style={{ flexShrink: 0 }} />
+                  <span>
+                    {t('badge_only_made_to_order')} • {product.productionTime || t('default_production_time')}
+                  </span>
+                </span>
               </div>
 
               {/* Customizer: Wood finish selector */}

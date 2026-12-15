@@ -514,13 +514,21 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
     }
   };
 
-  // Delete / Archive Order without window.confirm (Inline luxury UI confirmation with optional reason)
+  // Delete / Archive Order without window.confirm (Inline luxury UI confirmation with required reason)
   const [deletingOrderId, setDeletingOrderId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deleteReasonState, setDeleteReasonState] = useState({});
+  const [deleteErrorState, setDeleteErrorState] = useState({});
 
   const handleExecuteDelete = async (orderId) => {
     const reason = String(deleteReasonState[orderId] || '').trim();
+    if (reason.length < 3) {
+      setDeleteErrorState(prev => ({ ...prev, [orderId]: t('admin_delete_reason_required') }));
+      if (showToast) showToast(t('admin_delete_reason_required'), 'warning');
+      return;
+    }
+
+    setDeleteErrorState(prev => ({ ...prev, [orderId]: '' }));
     setDeletingOrderId(orderId);
     try {
       await deleteOrderInCloud(orderId, reason);
@@ -1508,80 +1516,115 @@ export const AdminPage = ({ setActivePage, products = [], refreshProducts }) => 
                             </span>
                           )}
 
-                        {/* Delete Order Button with Inline Luxury Confirmation + Optional Reason */}
-                        {confirmDeleteId === order.id ? (
-                          <div
-                            style={{
-                              marginLeft: 'auto',
-                              display: 'flex',
-                              flexWrap: 'wrap',
-                              alignItems: 'center',
-                              gap: '8px',
-                              background: 'rgba(239, 68, 68, 0.14)',
-                              border: '1px solid rgba(239, 68, 68, 0.45)',
-                              padding: '8px 12px',
-                              borderRadius: 'var(--radius-sm)',
-                              maxWidth: '100%'
-                            }}
-                          >
-                            <span style={{ fontSize: '12px', color: '#FCA5A5', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                              {t('admin_delete_order_confirm').replace('{id}', String(order.id))}
-                            </span>
-                            <input
-                              type="text"
-                              value={deleteReasonState[order.id] || ''}
-                              onChange={(e) =>
-                                setDeleteReasonState((prev) => ({ ...prev, [order.id]: e.target.value }))
-                              }
-                              placeholder={t('admin_delete_reason_placeholder')}
-                              className="input-field"
+                        {/* Delete Order Button with Inline Luxury Confirmation + Required Reason (Responsive) */}
+                        {confirmDeleteId === order.id ? (() => {
+                          const currentDeleteReason = String(deleteReasonState[order.id] || '');
+                          const isReasonValid = currentDeleteReason.trim().length >= 3;
+                          const deleteError = deleteErrorState[order.id] || '';
+                          return (
+                            <div
                               style={{
-                                padding: '5px 10px',
-                                fontSize: '12px',
-                                width: '210px',
-                                maxWidth: '100%'
-                              }}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleExecuteDelete(order.id)}
-                              disabled={deletingOrderId === order.id}
-                              style={{
-                                background: '#DC2626',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                borderRadius: '4px',
-                                padding: '6px 12px',
-                                fontSize: '11px',
-                                fontWeight: '700',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px'
+                                flexBasis: '100%',
+                                width: '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '8px',
+                                background: 'rgba(239, 68, 68, 0.12)',
+                                border: '1px solid rgba(239, 68, 68, 0.45)',
+                                padding: '12px',
+                                borderRadius: 'var(--radius-sm)'
                               }}
                             >
-                              <Trash2 size={12} />
-                              <span>{deletingOrderId === order.id ? '...' : t('admin_confirm_yes')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              disabled={deletingOrderId === order.id}
-                              style={{
-                                background: 'rgba(255, 255, 255, 0.08)',
-                                color: 'var(--text-secondary)',
-                                border: '1px solid var(--border-subtle)',
-                                borderRadius: '4px',
-                                padding: '6px 10px',
-                                fontSize: '11px',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {t('admin_btn_cancel')}
-                            </button>
-                          </div>
-                        ) : (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                                <span style={{ fontSize: '13px', color: '#FCA5A5', fontWeight: '700' }}>
+                                  {t('admin_delete_order_confirm').replace('{id}', String(order.id))}
+                                </span>
+                                <span style={{ fontSize: '11px', color: isReasonValid ? '#34D399' : '#FCA5A5' }}>
+                                  {isReasonValid ? '✓' : t('admin_delete_reason_required')}
+                                </span>
+                              </div>
+
+                              <input
+                                type="text"
+                                required
+                                value={currentDeleteReason}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setDeleteReasonState((prev) => ({ ...prev, [order.id]: val }));
+                                  if (deleteError && val.trim().length >= 3) {
+                                    setDeleteErrorState((prev) => ({ ...prev, [order.id]: '' }));
+                                  }
+                                }}
+                                placeholder={t('admin_delete_reason_placeholder')}
+                                className="input-field"
+                                style={{
+                                  padding: '9px 12px',
+                                  fontSize: '13px',
+                                  width: '100%',
+                                  minWidth: 0,
+                                  borderColor: !isReasonValid
+                                    ? 'rgba(239, 68, 68, 0.7)'
+                                    : 'rgba(52, 211, 153, 0.5)'
+                                }}
+                              />
+
+                              {deleteError && (
+                                <div style={{ color: '#F87171', fontSize: '12px', fontWeight: '600' }}>
+                                  {deleteError}
+                                </div>
+                              )}
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExecuteDelete(order.id)}
+                                  disabled={deletingOrderId === order.id || !isReasonValid}
+                                  style={{
+                                    background: isReasonValid ? '#DC2626' : 'rgba(220, 38, 38, 0.4)',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '8px 16px',
+                                    fontSize: '12px',
+                                    fontWeight: '700',
+                                    cursor: deletingOrderId === order.id || !isReasonValid ? 'not-allowed' : 'pointer',
+                                    opacity: isReasonValid ? 1 : 0.65,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    flex: '1 1 120px',
+                                    justifyContent: 'center'
+                                  }}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{deletingOrderId === order.id ? '...' : t('admin_confirm_yes')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConfirmDeleteId(null);
+                                    setDeleteErrorState((prev) => ({ ...prev, [order.id]: '' }));
+                                  }}
+                                  disabled={deletingOrderId === order.id}
+                                  style={{
+                                    background: 'rgba(255, 255, 255, 0.08)',
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: '6px',
+                                    padding: '8px 14px',
+                                    fontSize: '12px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    flex: '1 1 100px',
+                                    textAlign: 'center'
+                                  }}
+                                >
+                                  {t('admin_btn_cancel')}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })() : (
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(order.id)}

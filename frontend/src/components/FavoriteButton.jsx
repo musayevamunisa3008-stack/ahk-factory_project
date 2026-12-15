@@ -26,7 +26,7 @@ export const FavoriteButton = ({ product, size = 16, style = {} }) => {
         position: 'absolute',
         top: '8px',
         right: '8px',
-        zIndex: 6,
+        zIndex: 20,
         width: '34px',
         height: '34px',
         borderRadius: '50%',

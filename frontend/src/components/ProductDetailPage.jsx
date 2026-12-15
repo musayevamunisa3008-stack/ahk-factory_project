@@ -9,7 +9,8 @@ import {
   Check,
   ShieldCheck,
   Truck,
-  Eye
+  Eye,
+  Clock
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -160,29 +161,34 @@ export const ProductDetailPage = ({
 
               <FavoriteButton product={product} size={18} style={{ top: '14px', right: '14px', width: '40px', height: '40px' }} />
 
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '14px',
-                  left: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                {item.badge && <span className="badge-pill badge-gold">{item.badge}</span>}
-                <span
-                  className="badge-pill"
+              {item.badge && (
+                <div
                   style={{
-                    background: 'rgba(158, 11, 15, 0.9)',
-                    color: '#FFFFFF',
-                    border: '1px solid rgba(255, 255, 255, 0.25)'
+                    position: 'absolute',
+                    top: '14px',
+                    left: '14px',
+                    maxWidth: 'calc(100% - 60px)',
+                    zIndex: 5
                   }}
                 >
-                  {t('badge_only_made_to_order')}
-                  {product.productionTime ? ` • ${product.productionTime}` : ''}
-                </span>
-              </div>
+                  <span
+                    className="badge-pill"
+                    style={{
+                      background: 'rgba(15, 15, 15, 0.72)',
+                      backdropFilter: 'blur(4px)',
+                      WebkitBackdropFilter: 'blur(4px)',
+                      color: '#F8F6F2',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Product Specs & Customizer */}
@@ -222,6 +228,27 @@ export const ProductDetailPage = ({
                       {formatPrice(item.old_price)}
                     </span>
                   )}
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <span
+                    className="badge-pill"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: 'rgba(158, 11, 15, 0.16)',
+                      color: '#F29CA0',
+                      border: '1px solid rgba(158, 11, 15, 0.42)',
+                      padding: '5px 11px',
+                      fontSize: '12px'
+                    }}
+                  >
+                    <Clock size={13} style={{ flexShrink: 0 }} />
+                    <span>
+                      {t('badge_only_made_to_order')} • {product.productionTime || t('default_production_time')}
+                    </span>
+                  </span>
                 </div>
 
                 {item.description && (
@@ -514,31 +541,36 @@ export const ProductDetailPage = ({
                         style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }}
                       />
                       <FavoriteButton product={rawSim} />
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '8px',
-                          left: '8px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '4px',
-                          maxWidth: 'calc(100% - 54px)'
-                        }}
-                      >
-                        <span
-                          className="badge-pill"
+                      {sim.badge && (
+                        <div
                           style={{
-                            fontSize: '10px',
-                            padding: '2px 7px',
-                            background: 'rgba(158, 11, 15, 0.88)',
-                            color: '#FFFFFF',
-                            border: '1px solid rgba(255, 255, 255, 0.25)'
+                            position: 'absolute',
+                            top: '8px',
+                            left: '8px',
+                            zIndex: 5,
+                            maxWidth: 'calc(100% - 46px)'
                           }}
                         >
-                          {t('badge_only_made_to_order')}
-                          {rawSim.productionTime ? ` • ${rawSim.productionTime}` : ''}
-                        </span>
-                      </div>
+                          <span
+                            className="badge-pill"
+                            style={{
+                              fontSize: '10px',
+                              padding: '3px 8px',
+                              background: 'rgba(15, 15, 15, 0.72)',
+                              backdropFilter: 'blur(4px)',
+                              WebkitBackdropFilter: 'blur(4px)',
+                              color: '#F8F6F2',
+                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              maxWidth: '100%',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {sim.badge}
+                          </span>
+                        </div>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -574,6 +606,23 @@ export const ProductDetailPage = ({
                           {sim.category} • {sim.dimensions}
                         </div>
                         <h3 className="product-card-title">{sim.title}</h3>
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '11px',
+                            fontWeight: '600',
+                            color: '#E08A8E',
+                            marginTop: '2px',
+                            lineHeight: 1.3
+                          }}
+                        >
+                          <Clock size={12} style={{ flexShrink: 0 }} />
+                          <span>
+                            {t('badge_made_to_order_prefix')} • {rawSim.productionTime || t('default_production_time')}
+                          </span>
+                        </div>
                       </div>
                       <div className="product-card-footer">
                         <div className="product-card-price">{formatPrice(sim.price)}</div>
